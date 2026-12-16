@@ -12,6 +12,7 @@ import tomllib
 
 from build_ios18_arm64e import DEVICE, PROFILE, read_adt, write_adt, validate_prelink
 from build_pac_uefi import build_applications, pack_boot_image
+from marble_toolchain import tool as llvm_tool
 
 
 def segments(blob):
@@ -90,7 +91,7 @@ def patch_kernel(root, kernel, out, platform, mode):
     native = (root / 'kernel.native.macho').read_bytes()
     native_base, _, native_file, _ = segments(native)['__TEXT_EXEC']
     cache_base, _, cache_file, _ = segments(data)['__TEXT_EXEC']
-    listing = subprocess.check_output(['/opt/homebrew/opt/llvm/bin/llvm-nm', '-n', '--defined-only',
+    listing = subprocess.check_output([str(llvm_tool('llvm-nm')), '-n', '--defined-only',
                                       root / 'kernel.native.macho'], text=True)
     symbols = {parts[2]: int(parts[0], 16) for line in listing.splitlines()
                if len(parts := line.split()) == 3}

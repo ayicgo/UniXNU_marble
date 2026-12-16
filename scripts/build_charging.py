@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import subprocess
 
+from marble_toolchain import tool as llvm_tool
+
 board = Path(__file__).resolve().parents[1]
 stack = board.parent / 'UniXNU'
 parser = argparse.ArgumentParser(description=__doc__)
@@ -47,7 +49,7 @@ for name in sources:
         raise SystemExit(result.stderr[-6000:])
     if name == 'MarbleBattery.cpp':
         late = out / 'MarbleBattery.late.o'
-        subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_MarbleBattery.cpp', str(obj), str(late)], check=True)
+        subprocess.run([str(llvm_tool('llvm-objcopy')), '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_MarbleBattery.cpp', str(obj), str(late)], check=True)
         obj = late
     objects.append(str(obj))
 firmware = args.firmware.resolve()

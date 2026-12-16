@@ -10,6 +10,7 @@ import time
 from build_ios18_arm64e import validate_prelink, ADSP_FIRMWARE
 from capture_ios18_resident import capture
 from root_control import CHUNK, RootUsb, load
+from marble_toolchain import fastboot_tool
 
 
 def retry(previous, replacement, output, images=None, data_seed=None, boot_args='', observe_seconds=300):
@@ -42,7 +43,7 @@ def retry(previous, replacement, output, images=None, data_seed=None, boot_args=
     finally:
         channel.close()
     time.sleep(5)
-    fastboot = '/opt/homebrew/share/android-commandlinetools/platform-tools/fastboot'
+    fastboot = str(fastboot_tool())
     completed = subprocess.run([fastboot, '-s', 'marble', 'getvar', 'returns'],
                                capture_output=True, text=True, timeout=observe_seconds + 120)
     (output / 'usb-return.log').write_text(completed.stdout + completed.stderr)

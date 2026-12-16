@@ -10,10 +10,11 @@ from build_ios18_arm64e import DEVICE, PROFILE, build_board, build_platform, pre
 from build_ios18_gpu import kernel as build_gpu, sha
 from build_ios18_storage import build as build_storage
 from marble_sources import stage_ios18
+from marble_toolchain import llvm_bin
 
 OLD_PREFIX = '/Volumes/Extra/https-github-com-oosexgang-hackios-xnu'
 NEW_PREFIX = str(DEVICE.parents[1])
-LLVM = Path('/opt/homebrew/opt/llvm/bin')
+LLVM = llvm_bin()
 
 
 def rewrite_path(value: str) -> str:

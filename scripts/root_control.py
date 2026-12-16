@@ -18,6 +18,8 @@ import usb.backend.libusb1
 import usb.core
 import usb.util
 
+from marble_toolchain import libusb_find_library
+
 CHUNK = 1024**2
 LOG_BYTES = 65536
 OUTPUT_BYTES = CHUNK
@@ -26,8 +28,7 @@ LOG_MAGIC = b'ROOTLOG1'
 
 class RootUsb:
     def __init__(self, device=None, timeout_ms=120000):
-        library = Path('/opt/homebrew/lib/libusb-1.0.dylib')
-        backend = usb.backend.libusb1.get_backend(find_library=lambda _: str(library))
+        backend = usb.backend.libusb1.get_backend(find_library=libusb_find_library)
         self.device = device if device is not None else usb.core.find(idVendor=0x18d1, idProduct=0xd00d, backend=backend)
         if self.device is None:
             self.device=usb.core.find(idVendor=0x18d1,idProduct=0xd00e,backend=backend)

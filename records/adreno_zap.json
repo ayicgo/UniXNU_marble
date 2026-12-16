@@ -1,7 +1,12 @@
 {
-  "source": "https://raw.githubusercontent.com/adithya2306/proprietary_vendor_xiaomi_marble/topaz/proprietary/vendor/firmware/a730_zap.mbn",
+  "source": "device-data-2026-11-27/extracted/firmware/firmware/a730_zap.mbn",
   "bytes": 12088,
-  "sha256": "f03e732d07046c01250998d7f1ee2a2fae3e3ae28872320cdd38334e60e9a10e",
+  "sha256": "fc4f3b1a4fe67a45e51022c43098c4c14922e9963ba4e47b2970001902a806ab",
+  "vendor_reference": {
+    "source": "https://raw.githubusercontent.com/adithya2306/proprietary_vendor_xiaomi_marble/topaz/proprietary/vendor/firmware/a730_zap.mbn",
+    "sha256": "f03e732d07046c01250998d7f1ee2a2fae3e3ae28872320cdd38334e60e9a10e",
+    "difference": "ELF header and program headers match; 515 bytes differ only inside the hash/signature segment"
+  },
   "program_headers": 3,
   "metadata_header_bytes": 148,
   "metadata_hash_bytes": 3896,

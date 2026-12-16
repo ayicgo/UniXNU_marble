@@ -10,9 +10,11 @@ import usb.core
 import usb.util
 import usb.backend.libusb1
 
+from marble_toolchain import libusb_file, libusb_find_library
+
 
 def watch(output, duration=0):
-    library = c.CDLL('/opt/homebrew/lib/libusb-1.0.dylib')
+    library = c.CDLL(str(libusb_file()))
     context = c.c_void_p()
     library.libusb_init.argtypes = [c.POINTER(c.c_void_p)]
     if library.libusb_init(c.byref(context)):
@@ -54,7 +56,7 @@ def watch(output, duration=0):
     class Timeval(c.Structure):
         _fields_ = [('seconds', c.c_long), ('microseconds', c.c_long)]
     library.libusb_handle_events_timeout_completed.argtypes = [c.c_void_p, c.POINTER(Timeval), c.c_void_p]
-    backend = usb.backend.libusb1.get_backend(find_library=lambda _: '/opt/homebrew/lib/libusb-1.0.dylib')
+    backend = usb.backend.libusb1.get_backend(find_library=libusb_find_library)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open('a', buffering=1) as stream:
         began = time.monotonic()

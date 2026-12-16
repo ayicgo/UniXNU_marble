@@ -16,6 +16,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from marble_display_geometry import write_ui_header
+from marble_toolchain import rust_env, tool as llvm_tool, tool_bin
 
 DEVICE = Path(__file__).resolve().parents[1]
 WORK = DEVICE.parent
@@ -26,7 +27,7 @@ MESA_SRC = WORK / 'UniXNU/.cache/mesa-work'
 OUT_ROOT = ROOT_WS / 'outputs/UniXNU_marble/ios18-port/native-metal'
 MESA_BLD = OUT_ROOT / 'mesa-compiler-ios18'
 BASELINE_ADDON = OUT_ROOT / 'inputs/resources.gpuaddon'
-LLVM_OBJCOPY = Path('/opt/homebrew/opt/llvm/bin/llvm-objcopy')
+LLVM_OBJCOPY = llvm_tool('llvm-objcopy')
 
 PM4_SOURCES = (
     'src/ib_writer.cpp',
@@ -83,11 +84,11 @@ def run(cmd, **kwargs):
 
 def build_rust_ffi(out_dir: Path) -> Path:
     cargo_target = OUT_ROOT / 'cargo-target'
-    env = os.environ.copy()
+    env = rust_env(env)
     env['RUSTC_BOOTSTRAP'] = '1'
     env['IPHONEOS_DEPLOYMENT_TARGET'] = '18.0'
     env['CARGO_TARGET_DIR'] = str(cargo_target)
-    env['PATH'] = str(Path.home() / '.cargo/bin') + os.pathsep + env['PATH']
+    env['PATH'] = str(tool_bin()) + os.pathsep + env.get('PATH', '')
     sysroot = subprocess.check_output(
         ['rustc', '+1.98.0', '--print', 'sysroot'], env=env, text=True
     ).strip()

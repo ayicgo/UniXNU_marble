@@ -7,6 +7,8 @@ import shutil
 import struct
 import subprocess
 
+from marble_toolchain import tool as llvm_tool
+
 DEVICE = Path(__file__).resolve().parents[1]
 
 
@@ -64,7 +66,7 @@ OSDefineOperatorMethods(IOBlockStorageDevice)
                 objects.append(obj)
                 continue
             late = obj.with_suffix('.late.o')
-            subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-objcopy', '--remove-section=__DATA,__mod_init_func',
+            subprocess.run([str(llvm_tool('llvm-objcopy')), '--remove-section=__DATA,__mod_init_func',
                             f'--globalize-symbol=__GLOBAL__sub_I_{source.name}', obj, late], check=True)
             objects.append(late)
     archive = out / 'libMarbleStorage.a'

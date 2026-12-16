@@ -15,6 +15,7 @@ import tomllib
 from types import SimpleNamespace
 
 from marble_sources import stage_ios18_stack, stage_ios18, source_revision
+from marble_toolchain import llvm_bin, lld_bin, tool as llvm_tool, tool_bin
 
 DEVICE = Path(__file__).resolve().parents[1]
 PROFILE = DEVICE / 'profiles/ios-18.7.11-22H384.toml'
@@ -62,6 +63,13 @@ def prepare(out, upstream, stack, profile):
     reference = out / 'xnu'
     checkout(reference, 'https://github.com/apple-oss-distributions/xnu.git',
              os_spec['xnu_revision'], 'xnu-' + os_spec['xnu_version'])
+    xnu_commit = os_spec['xnu_revision']
+    marker = reference / '.upstream_revision'
+    if marker.is_file():
+        recorded = marker.read_text().strip()
+        if recorded != os_spec['xnu_revision']:
+            raise RuntimeError(f'Local XNU snapshot is {recorded}, expected {os_spec["xnu_revision"]}')
+        xnu_commit = git(reference, 'rev-parse', 'HEAD')
     tree = out / 'tree'
     (tree / 'refer').mkdir(parents=True, exist_ok=True)
     (tree / '.cache').mkdir(exist_ok=True)
@@ -112,12 +120,12 @@ def prepare(out, upstream, stack, profile):
     patch_list = out / 'xnu-patches.list'
     patch_list.write_text(''.join(f'{patch}\n' for patch in patches))
     env = dict(os.environ, UNIXNU_XNU_TAG='xnu-' + os_spec['xnu_version'],
-               UNIXNU_XNU_COMMIT=os_spec['xnu_revision'], UNIXNU_XNU_DARWIN=os_spec['darwin'],
+               UNIXNU_XNU_COMMIT=xnu_commit, UNIXNU_XNU_DARWIN=os_spec['darwin'],
                UNIXNU_XNU_VERSION=os_spec['xnu_version'], UNIXNU_XNU_ARCH=os_spec['arch'],
                UNIXNU_IOS_VERSION=os_spec['ios_version'], UNIXNU_DRIVERKIT_TAG=os_spec['driverkit_tag'],
                UNIXNU_PATCH_LIST=str(patch_list), XNU_BOOTSTRAP='1', XNU_KERNEL_CHAINED_FIXUPS='1',
                JOBS='2', PATH=os.pathsep.join([str(Path(sys.executable).parent),
-                       '/opt/homebrew/opt/llvm/bin', '/opt/homebrew/opt/lld/bin', os.environ['PATH']]))
+                       str(tool_bin()), str(llvm_bin()), str(lld_bin()), os.environ['PATH']]))
     return tree, env
 
 
@@ -393,7 +401,7 @@ def build_board(tree, env):
                 raise RuntimeError('Marble boot archive must contain arm64e objects')
             if filename in ('MarbleBootWatchdog.cpp', 'NativeAES.cpp', 'NativeLegacyDisplay.cpp', 'MarbleBattery.cpp', 'MarbleBacklight.cpp', 'NativeHomeInput.cpp', 'NativeKeyStoreEvents.cpp', 'MarbleUsb.cpp', 'MarbleWifiNet.cpp'):
                 late = obj.with_suffix('.late.o')
-                subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-objcopy',
+                subprocess.run([str(llvm_tool('llvm-objcopy')),
                                 '--remove-section=__DATA,__mod_init_func',
                                 '--globalize-symbol=__GLOBAL__sub_I_' + filename, obj, late], check=True)
                 obj = late

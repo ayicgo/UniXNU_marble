@@ -11,6 +11,7 @@ import usb.util
 
 from root_control import RootUsb
 from capture_ios18_resident import capture
+from marble_toolchain import libusb_find_library
 
 
 def verify(kernel, output, timeout=180, hold=90, settle=45):
@@ -22,8 +23,7 @@ def verify(kernel, output, timeout=180, hold=90, settle=45):
     def save():
         (output / 'usb-verification.json').write_text(json.dumps(report, indent=2) + '\n')
 
-    backend = usb.backend.libusb1.get_backend(
-        find_library=lambda _: '/opt/homebrew/lib/libusb-1.0.dylib')
+    backend = usb.backend.libusb1.get_backend(find_library=libusb_find_library)
     try:
         previous = None
         while time.monotonic() - began < timeout:

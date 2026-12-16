@@ -11,6 +11,8 @@ import usb.backend.libusb1
 import usb.core
 import usb.util
 
+from marble_toolchain import libusb_find_library
+
 
 def read(device, kind, offset, length):
     result = bytearray()
@@ -40,7 +42,7 @@ def main():
     parser.add_argument('--trigger', choices=['adreno'], help='Send this request once while following')
     parser.add_argument('--trigger-after', type=float, default=3, help='Seconds before the trigger')
     args = parser.parse_args()
-    backend = usb.backend.libusb1.get_backend(find_library=lambda _: '/opt/homebrew/lib/libusb-1.0.dylib')
+    backend = usb.backend.libusb1.get_backend(find_library=libusb_find_library)
     device = usb.core.find(idVendor=0x18d1, idProduct=0xd00e, backend=backend)
     if device is None or device.serial_number != 'marble':
         raise SystemExit('Marble runtime USB is unavailable')

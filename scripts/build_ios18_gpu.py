@@ -14,9 +14,10 @@ import tomllib
 
 from prepare_ios18_wallpaper import prepare_wallpaper
 from marble_sources import stage_ios18, stage_ios18_build
+from marble_toolchain import llvm_bin, lld_bin, path_with_tools, rust_env, tool as llvm_tool, tool_bin
 
 DEVICE = Path(__file__).resolve().parents[1]
-LLVM = Path('/opt/homebrew/opt/llvm/bin')
+LLVM = llvm_bin()
 PROFILE = json.loads((DEVICE / 'profiles/gpu-22H384.json').read_text())
 ORIGINS = {entry['name']: entry for entry in json.loads((DEVICE / 'source_origins.json').read_text())['sources']}
 SOURCES = {name: ORIGINS['ios18-build' if name == 'UniXNU' else name]['upstream_commit']
@@ -35,16 +36,35 @@ def stage_translator(gpu):
     snapshot = PROFILE['translator']['snapshot']
     patches = translator_patch_inputs()
     patch_id = hashlib.sha256(''.join(patches.values()).encode()).hexdigest()
-    tree_id = subprocess.check_output(
-        ['git', '-C', DEVICE, 'rev-parse', '--verify', snapshot], text=True).strip()
+    archive_source = None
+    try:
+        tree_id = subprocess.check_output(
+            ['git', '-C', DEVICE, 'rev-parse', '--verify', snapshot],
+            text=True, stderr=subprocess.DEVNULL).strip()
+        archive_source = snapshot
+    except subprocess.CalledProcessError:
+        # Imported workspace snapshots may not carry the original history commit.
+        local = DEVICE / 'ios18/sources/metal2vulkan'
+        if not local.is_dir():
+            raise RuntimeError('Pinned metal2vulkan snapshot is unavailable: ' + snapshot)
+        digest = hashlib.sha256()
+        for path in sorted(local.rglob('*')):
+            if path.is_file() and '.git' not in path.parts:
+                digest.update(str(path.relative_to(local)).encode())
+                digest.update(b'\0')
+                digest.update(path.read_bytes())
+        tree_id = digest.hexdigest()
     destination = gpu / f'metal2vulkan-{tree_id[:12]}-{patch_id[:12]}'
     if not destination.is_dir():
         with tempfile.TemporaryDirectory(prefix='translator-', dir=gpu) as temporary:
             archive = Path(temporary) / 'source.tar'
             tree = Path(temporary) / 'tree'
             tree.mkdir()
-            subprocess.run(['git', '-C', DEVICE, 'archive', '-o', archive, snapshot], check=True)
-            subprocess.run(['tar', '-xf', archive, '-C', tree], check=True)
+            if archive_source:
+                subprocess.run(['git', '-C', DEVICE, 'archive', '-o', archive, archive_source], check=True)
+                subprocess.run(['tar', '-xf', archive, '-C', tree], check=True)
+            else:
+                shutil.copytree(local, tree, dirs_exist_ok=True, symlinks=True)
             for patch in patches:
                 subprocess.run(['git', 'apply', DEVICE / patch], cwd=tree, check=True)
             try:
@@ -283,7 +303,7 @@ def kernel(root, source=None):
     for name, file, expected in [
         ('gmu', 'gmu_gen70000.bin', 'b2d3f0e2a98fd6259ab9ffef16df63265542e6cc9a970d53d476e823d432042a'),
         ('sqe', 'a730_sqe.fw', 'e67d1829f57fc8326d806234b932dc3b78e28a9940df34c70752f17d5f38b7aa'),
-        ('zap', 'a730_zap.mbn', 'f03e732d07046c01250998d7f1ee2a2fae3e3ae28872320cdd38334e60e9a10e')]:
+        ('zap', 'a730_zap.mbn', 'fc4f3b1a4fe67a45e51022c43098c4c14922e9963ba4e47b2970001902a806ab')]:
         path = firmware / file
         if sha(path) != expected:
             raise RuntimeError(f'A725 firmware differs: {file}')
@@ -351,9 +371,10 @@ def userspace(root):
     libraries.add('/System/Library/Extensions/NativeAdrenoMetal.bundle/QuartzCore.metallib')
     prime = build / 'prime-list.txt'
     prime.write_text(''.join(name + '\n' for name in sorted(libraries)))
-    env = dict(os.environ, PATH=os.pathsep.join([str(Path(sys.executable).parent),
-               str(Path.home() / '.cargo/bin'), '/opt/homebrew/bin', '/opt/homebrew/opt/llvm/bin',
-               os.environ['PATH']]))
+    env = rust_env(dict(os.environ, PATH=os.pathsep.join([str(Path(sys.executable).parent),
+               str(tool_bin()), str(llvm_bin()), str(lld_bin()), path_with_tools()])))
+    env['PATH'] = os.pathsep.join([str(Path(sys.executable).parent),
+               str(tool_bin()), str(llvm_bin()), str(lld_bin()), os.environ.get('PATH', '')])
     for name, arguments in [('turnip', ['build-turnip-darwin.py', '--target', 'ios18']),
                             ('plugin', ['build-adreno-metal-plugin.py', '--target', 'ios18', '--no-replay'])]:
         with (root / 'gpu' / (name + '-build.log')).open('w') as log:

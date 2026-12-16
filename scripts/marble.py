@@ -50,16 +50,22 @@ def status():
     print(CONFIG['device'], CONFIG['system'])
     slots = {}
     for key in LINKS:
-        if key == 'current' or (ROOT / key).is_symlink():
+        link = ROOT / key
+        if key == 'current' and not link.exists() and not link.is_symlink():
+            continue
+        if link.is_symlink():
             slots.setdefault(select(key), []).append(key)
     for slot, keys in slots.items():
         report = json.loads((slot / REPORT).read_text())
         print('/'.join(keys), slot.name, report.get('build', ''), report.get('result', '待验证'))
-    others = sorted(p.name for p in FINAL.iterdir() if p not in slots and (p / IMAGE).is_file())
+    others = sorted(p.name for p in FINAL.iterdir() if p not in slots and (p / IMAGE).is_file()) if FINAL.is_dir() else []
     if others:
         print('其他候选', *others)
-    print('镜像', (ROOT / 'current' / IMAGE).relative_to(WORKSPACE))
-    print('内核', (ROOT / 'current' / CONFIG['kernel']).relative_to(WORKSPACE))
+    if (ROOT / 'current').exists():
+        print('镜像', (ROOT / 'current' / IMAGE).relative_to(WORKSPACE))
+        print('内核', (ROOT / 'current' / CONFIG['kernel']).relative_to(WORKSPACE))
+    else:
+        print('尚无 current 候选')
     print('进度', (DEVICE / CONFIG['notes']).relative_to(WORKSPACE))
 
 
