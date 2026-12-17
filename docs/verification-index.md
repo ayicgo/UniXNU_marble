@@ -1,6 +1,32 @@
 # marble iOS 18.7.11 (22H384) verification index
 
-> 最新在前。current 产物与哈希只认 [`build-manifest.json`](build-manifest.json) 和本索引；旧临时项目与旧 persistent 基线数值归档于 `records/archive/IOS18-PORT-temporary-2026-12-16.md`、`records/archive/persistent-ios18-20261217.json`、`records/archive/build-manifest-persistent-20261217.json` 与 `records/archive/`。最新 current 完整机读记录：`records/persistent-ios18-20261217-native-metal-fix2.json`；最新候选真机记录：`records/persistent-ios18-20261217-native-metal-p0-all.json`；最新静态候选记录：`records/persistent-ios18-20261217-native-metal-p0-all-ro-candidate.json`（未上机）；fix1 归档于 `records/archive/`。
+> 最新在前。current 产物与哈希只认 [`build-manifest.json`](build-manifest.json) 和本索引；旧临时项目与旧 persistent 基线数值归档于 `records/archive/IOS18-PORT-temporary-2026-12-16.md`、`records/archive/persistent-ios18-20261217.json`、`records/archive/build-manifest-persistent-20261217.json` 与 `records/archive/`。最新 current 完整机读记录：`records/persistent-ios18-20261217-native-metal-fix2.json`；最新候选真机记录：`records/persistent-ios18-20261217-native-metal-p0-all.json`；最新静态候选记录：`records/persistent-ios18-20261217-native-metal-p0-all-ro-candidate.json`（未上机）；p0-all 外设逐项验证记录：`records/persistent-ios18-20261217-p0-all-peripherals.json`（sha256 `818ffd1c…`）；fix1 归档于 `records/archive/`。
+
+## 2026-12-17 18:45 CST — p0-all 外设逐项验证：显示/电池/USB/视频就绪，蓝牙与相机失败，触觉/音频/WiFi 未接通，RTC 未校准（current 仍为 fix2）
+
+- **范围与方法**：设备仍运行 p0-all（boot_b，kernel phase；`marble_persistent_boot.img` `15cc4a37…`、`kernel.macho` `d59a8b39…`）。用 `RetainedKernel` 只读探针读取 `_marble_*`/`_native_*` 外设符号，用 `root_ui.py` 做 UI 交互与扫码截图，并静态核对 `package/Marble*.cpp`、`scripts/pack_ios18_ufs.py`、`package/MarblePkg/RootRtc.c` 与 2026-11-11 音频/触觉记录。**注意**：`root_ui.py` 的 tap/swipe/longpress 走 `native_hid_request_contact/tap` → `NativeMarbleTouchInput` 合成 HID 注入，不经过 Goodix SPI（`MarbleTouch`）或 SPMI PDC 物理按键（`MarbleButtons`）；`manual-lock` 是 `oem input:05` 合成键，本轮未改设备状态、未安装 p0-all-ro、未同步 RTC。
+- **结果总表**：
+
+| 外设 | 结论 | 关键证据（18:40–18:45 CST 快照） |
+| --- | --- | --- |
+| 显示/背光/面板 | **通过** | 锁屏→解锁→设置→主屏→长按菜单截图正常；display transfers 5252→6547 / frames 22→26 / retirements 5252→6547 / rejections 0 / validation 5 / stage 5；backlight_stats [3,31,4,0,431,4,0,0]（交互前 [3,26,4,0,356,4,0,0]）；panel error 0、mode 120 Hz |
+| 电池/充电 | **通过** | `_native_battery_stats` [4,100,4410,0,2950,27,1201,34980,0,481,1,4242,5000,371,…]：100%、4410 mV、29.5°C、present\|external\|fully_charged\|enabled、4242/5000 mAh、循环 371；charger 统计正常；锁屏显示 100% Charged 充电图标 |
+| USB 数据 | **通过** | `usb_owner=firmware`（`rootstage-runtime-usb=3`），`_marble_usb_heartbeat` 活跃、stalls 0、control 733/734 无 stalled；`_native_usb_stats` 全 0（内核 MarbleUsb 按配置不接管） |
+| HID/触控输入链路 | **通过（合成注入）** | `_marble_hid_stage=2`，长按后 hid_events[6] 493→495、[7] 691→693；解锁/Home/长按菜单全流程正常 |
+| 触控硬件（Goodix SPI） | **部分：仅初始化，物理指触未复测** | `MarbleTouch stage=3 result=0 events=3 frames=3 invalid=0 interrupts=3 driven=1`，retry 全 0、idle_clears [14,0]、wake_requests 0；启动后仅 3 帧硬件事件，主机无法物理触屏 |
+| 按键（SPMI PDC） | **初始化通过，按压待人工确认** | `stage=3 configured；SPMI=70000000 PDC=20700 APID=407/434 owner=0/0 enabled=0/0`，press 计数 16..21 全 0；HID Consumer `buttons_hid_stats [1,1,0,0,0,133,0,1]`（1 报、结果 0、0 错误） |
+| 触觉 | **未接通（已知）** | kernel stage=4，runtime `[0]ready=1 [1]opens=1 [2]writes=0 [14]clients=1 [17]generation=1`，overlay 5/0、tunings 5/0，Actuator endpoint PCM16 48000 Hz ready；主屏长按 Settings 图标弹出上下文菜单（截图 `...-periph-longpress.png`）后 runtime 仍无写入，与 2026-11-11 记录“系统触觉待接通”一致 |
+| 视频解码（VPU） | **驱动就绪，未做解码验证** | `_native_video_stats[0]=6(StReady)`、error 0、core state 1、fw_load 0、interrupts 0、thread passes 0、fw_errors 0；`vpu20_4v.mbn` 已打包；klog `MarbleVideo: ready bank=6 asid=1 oas=36` |
+| 蓝牙 | **失败** | `qbt=1` 启动但 `_native_bluetooth_stats[3,-2,…,[10]=2]`，日志 `[bluetooth] configuration error=2`；静态根因：`MarbleBluetooth.cpp address()` 需要 `/arm-io/bluetooth` 节点 `transport-encoding=1`+`transport-speed=3000000`，而 `pack_ios18_ufs.py`（约 490–498 行）仅在 `--bluetooth-firmware` 时注入该节点；p0-all `bluetooth_firmware_manifest_sha256=null`、`bluetooth_runtime=null`，`firmware/bluetooth/` 仅有 manifest.json（tlv/nvm 未落地），预构建蓝牙运行时 `baseline_addon 62766b9a…` 与当前 addon `a5eb1a69…` 不匹配。2.35 h 采样日志中 `bluetoothd` 828 个不同 PID、437 条退出（中位 10.08 s）崩溃循环 |
+| 音频 | **未启用** | boot_args 无 `marble-audio`，`_marble_audio_stats`/`_marble_audio_probe` 全 0；`native_marble_audio_start()` 无该参数直接返回 |
+| Wi-Fi | **未打包/未启用** | `wifi_firmware=null`、`wifi_runtime=null`，无 `marble-wifi`，`_native_marble_wifi_stats` 全 0；2026-11-10 真机 Wi-Fi 通过记录属于旧 native-services 测试镜像，不在本持久化线内 |
+| 相机 | **失败（p0-all 未修）** | 仓库无相机驱动；采样日志 `cameracaptured` 1525 个不同 PID 崩溃循环；p0-all-ro 静态候选修复待上机 |
+| RTC/时钟 | **桥接正常，时间基准错误** | `root_time.py sample`：system/provider UTC `1972-09-13T07:19:42`，provider_available=1、bridge_error=0、`host_delta=-1712287430 s`；`getvar:rtc` 30 s 走时 1.000x；锁屏显示 Wednesday, September 13 12:17；全部安装记录 `rtc_calibration=000…000`，`RootRtc.c` 偏移为 0 直接用 PMIC 原始秒；`scripts/root_time.py sync` 未执行 |
+| ADSP/QRTR | 就绪（支撑子系统） | `_native_adsp_stats[0]=13`，`_native_adsp_text` open 五通道；qrtr 通道表正常；不代表音频/基带可用 |
+| 传感器/NFC/GPS/基带/相机 ISP | 未移植 | 仓库无对应内核驱动符号 |
+
+- **证据文件**：`records/persistent-ios18-20261217-p0-all-peripherals.json`（sha256 `818ffd1c…`）；截图 `records/persistent-ios18-20261217-p0-all-periph-lock.png`（`502566d7…`，锁屏 1972-09-13 + 100% Charged）、`...-settings.png`（`e61eaf66…`）、`...-home.png`（`1b1f367b…`）、`...-longpress.png`（`de67ead7…`）。
+- **不改动**：本轮仅只读与 UI 交互取证，未安装候选、未改 current（仍为 fix2）、未写 RTC。后续优先项：蓝牙固件/运行时按当前基线重建并打包后验证 `address()` 与 UART.SK；装 p0-all-ro 验证 `cameracaptured`；触觉系统通路（长按无 HAL 写入）；`root_time.py sync` 校准 RTC；物理指触与物理按键人工确认。
 
 ## 2026-12-17 18:15 CST — p0-all-ro 静态复核、官方 main 对照与 P0-3 锁屏策略取证（未安装；current 仍为 fix2）
 
