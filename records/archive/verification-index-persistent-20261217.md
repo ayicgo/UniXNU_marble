@@ -1,0 +1,38 @@
+# marble iOS 18.7.11 (22H384) verification index
+
+> 最新在前。current 产物与哈希只认 [`build-manifest.json`](build-manifest.json) 和本索引；旧临时项目的数值归档于 `records/archive/IOS18-PORT-temporary-2026-12-16.md` 与 `records/archive/`。完整机读记录：`records/persistent-ios18-20261217.json`。
+
+## 2026-12-17 01:56 CST — 记录对齐与优化对比
+
+- 新建 `docs/build-manifest.json`、`docs/verification-index.md`、`records/persistent-ios18-20261217.json`；更新 `persistent/install-backup/installation.json` 的 `boot_image_sha256` 为最终 `f95f99e4…`，保留旧值 `previous_boot_image_sha256=ee0a9e…`。
+- 核对 `kernel/gpu/metal.gpuaddon` 与 `userspace/metal.gpuaddon`、`kernel/gpu/userspace.json` 与 `userspace/userspace.json` 为同一 inode（相同 SHA-256），`userspace.json` `publish:true`。
+- 真机快照：display transfers 1473 / frames 4 / ret 1473 / rej 0 / val 0；metal opens 118 / calls 7461。
+- 与官方 NativeMetal `origin/main e6fc480`（PR #69/#70）及 FOX 旧记录差异/优化候选写入 `records/persistent-ios18-20261217.json` 的 `comparison`：优先评估官方并行 MTLCompiler/shader cache 与 r6/r7 缓存优化；旧记录中的 `sheng-metal-flow=1`、`sheng-dpu-scanout=2` 等作为后续 A/B 项，默认保持当前清洁启动参数。
+
+## 2026-12-17 01:44 CST — 干净最终持久化镜像真机验证（device-verified）
+
+- 最终镜像参数移除了 `log-ui-policy=1`；`persistent-boot.json` 关键参数含 `marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576`。
+- 最终资产 SHA-256：`marble_persistent_boot.img` 48,058,368 B `f95f99e41ba0bb659ee604b0283ffd8e094a492cb02e46d485895560ecdcfaae`；`KernelSeed.bin` 73,256,960 B `93e101123d10027ed2d7772e41add4a710a356f0d3b079e4d426e165b1ee537e`；`root_manifest.bin` 4,096 B `db12319f2d9f59b84e21b164d28719dfed0ae1fa5676341b7d2439b14061c1cc`；`merged.gpuaddon` 45,946,016 B / 621 文件 `3d99b6ef25c496521aa132eab43ed133f02829f1da8f3f822e96a0682da19d81`；`firmware.bin` 48,043,171 B `0a862b9c3903ea3c4ecf4037d8f5a2d374d87b8c9823f6bcec260009081ef77f`；`kernel.macho` 60,882,944 B `d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641`。
+- 干净启动日志确认：`MarbleMetal: addon files=621 written=0 reused=621 failed=0 mount=5/0`、`MarbleGPU: Adreno 725 Metal accelerator published chip=7030002`、`native Metal initialization result=0`、`MarbleDisplay: transfer 1 status 0 bytes 10368000`，且无 `MarbleUI dyld/environment` 刷屏。
+- 唤醒解锁主屏成功：`records/persistent-ios18-20261217-home.png`（SHA-256 `1a16684b…`）；进入设置→通用→关于成功：`records/persistent-ios18-20261217-about.png`（SHA-256 `c59d94a2…`，显示 iOS 18.7.11、iPhone 15 Pro Max、Capacity 137 GB、Available 136.41 GB）。
+- 16 GiB 内核级确认：`_mem_size=0x400000000`（17,179,869,184 B = 16 GiB）、`_max_mem=_max_mem_actual=0x36fffc000`（14,763,933,696 B，约 13.75 GiB usable）、`_page_size=0x1000`；与 DarwinBoot 屏幕 `Kernel RAM: 0x400000000 bytes` 一致。
+
+## 2026-12-17 01:40 CST — UFS 最终同步与读回校验
+
+- 通过 `fastboot set_active a` → Android recovery1（ADB serial `b8b252c5`，shell uid=0）把最终 `KernelSeed.bin` 写入 `/dev/block/by-name/unixnu` offset `11828985856`（`bs=4096 seek=2887936 conv=notrunc,fsync`），写 `root_manifest.bin` 到 unixnu block 0；读回 SHA-256 分别一致 `93e10112…`、`db12319f…`。
+- `boot_b` 前 48,058,368 B 读回 SHA-256 `f95f99e4…` 一致；随后 `fastboot set_active b` 启动。
+- 写入前 header 备份：`/tmp/unixnu_header_before_final.bin`；持久化安装备份目录还保留 `boot_b.before.img`、`root_manifest.before*.bin`、slot metadata 备份。
+
+## 2026-12-17 01:20 CST — cameracaptured 崩溃循环静态 + 运行时定位（未修复，记为已知限制）
+
+- 现象：`MarbleUI: cameracaptured[...] exit namespace=0 code=100 pc=1e146c10c` 约每 7–10 秒一次；日志 `metal_rows` 显示 `backboardd#0:driver error -5: MTLBinaryArchive is unsupported`，`cameracaptur#0/2/3:driver error -5: precompiled Apple pipeline library unsupported`（均为非致命回退），`cameracaptur#1:newRenderPSO -> nil (unsupported color[0] mtlFmt=540 vs=colorCubeVertex fs=color...)`。
+- 静态：`NativeAdrenoMetalV2.mm` 的 `newRenderPSO` 用 `nm_v2_map_mtl_pixel_format()` 映射颜色附件；`rust/native-metal-v2-ffi/src/lib.rs` 中 540/543 返回 `NM_FMT_NONE`。`sysmem_3d.cpp` 的 `map_color_format()` 只处理单平面硬件格式；`newTextureWithDescriptor:iosurface:plane:` 的 YCbCr 420V/F 采样路径可用，但 Adreno RB 不能直接渲染到 2-plane 420 目标。
+- 结论：UI/显示/存储不受影响；强行把 540 伪映射为 RGBA8 只会在渲染目标绑定阶段失败，不做伪支持；后续若要修复相机需设计 YCbCr 阴影渲染+回写或按需禁用相机服务。
+
+## 2026-12-16 — 持久化启动前置修复（已稳定，进入本轮基线）
+
+- UEFI RootStage CPU1 执行时代码缓存未刷导致 `Marble boot checkpoint 10: Time out`：`RootUsb.c` 在 `UsbServiceEnter()` PSCI CPU_ON 前扫描 PE `MZ/PE\0\0` 并按 `SizeOfImage` 每 64B `dc cvac` flush + `dsb sy; isb`；`RootUsbCore.S` 保持 4 KiB 对齐；`GunyahWatchdog.h` PSCI X3=0。
+- `SystemOS preparation failed 2 @kern_exec.c:7323`：`scripts/prepare_ios18_wallpaper.py` 补齐 wallpaper/event-timing 到 addon，重 pack 后 merged addon 挂载成功。
+- 16 GiB DarwinBoot 窗口：`scripts/pack_ios18_ufs.py` 固定 `0x400000000`、`use_contiguous_hint=0`。
+- UFS KernelSeed 旧 boot_args 覆盖（`marble-display-flip=0` 覆盖新镜像 `flip=1`）：通过 recovery ADB 重写 unixnu KernelSeed/root_manifest 并修复；随后 `MarbleScanout`/`MarbleDisplay` 120 Hz、`MarbleBacklight` 正常，显示 transfer 增长。
+- UI 黑屏根因：`NativeAdrenoMetalV2.mm` 的 `initWithAcceleratorPort:` 要求 bundle 旁存在 `/System/Library/Extensions/NativeAdrenoMetal.publish`；新项目 `scripts/build_ios18_native_metal.py` 缺失 marker 导致回退 IOGPU 全黑。补 `addons/NativeAdrenoMetal.publish`（`1\n`, 0644）并更新 addon/userspace.json 后，原生 Metal 插件加载、调用增长，UI 正常显示。

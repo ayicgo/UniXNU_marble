@@ -20,6 +20,8 @@
 
 BEGINC;
 
+void ir3_sched_set_tight_sy_cap(int cap);
+
 struct ir3_ra_reg_set;
 struct ir3_shader;
 

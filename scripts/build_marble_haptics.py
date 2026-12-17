@@ -24,7 +24,7 @@ def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, virtual_ac
     # Apple's bundles retain their contents and signatures.
     original_hal = os_root / 'System/Library/Audio/Plug-Ins/HAL'
     for path in original_hal.iterdir():
-        if path.is_dir(): shutil.copytree(path, hal / path.name, dirs_exist_ok=True, symlinks=True)
+        if path.is_dir(): shutil.copytree(path, hal / path.name, dirs_exist_ok=True, symlinks=True, copy_function=shutil.copy)
     bundle = hal / 'MarbleHaptics.driver'
     bundle.mkdir(exist_ok=True)
     binary = bundle / 'MarbleHaptics'
@@ -67,7 +67,7 @@ def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, virtual_ac
             if product != 'N841': relative = relative.replace('N841', product).replace('n841', product.lower())
             destination = tunings / product / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, destination)
+            shutil.copy(source, destination)
     directories = {'haptics-hal': 'hal', 'haptics-tunings': 'tunings'}
     cdhashes = [cdhash]
     if diagnostic_probe:

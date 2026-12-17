@@ -1,0 +1,452 @@
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_divergence_analysis.c b/ios18/sources/Mesa/src/compiler/nir/nir_divergence_analysis.c
+index 809b9733..d2904e33 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_divergence_analysis.c
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_divergence_analysis.c
+@@ -683,6 +683,7 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
+    case nir_intrinsic_load_global_intel:
+    case nir_intrinsic_load_global_2x32:
+    case nir_intrinsic_load_global_offset:
++   case nir_intrinsic_load_global_ir3:
+    case nir_intrinsic_load_global_nv:
+    case nir_intrinsic_load_deref: {
+       if (load_may_tear(state, instr)) {
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_gather_info.c b/ios18/sources/Mesa/src/compiler/nir/nir_gather_info.c
+index 2490f2d2..fc0db0f0 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_gather_info.c
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_gather_info.c
+@@ -374,6 +374,7 @@ nir_intrinsic_writes_external_memory(const nir_intrinsic_instr *instr)
+    case nir_intrinsic_store_global:
+    case nir_intrinsic_store_global_offset:
+    case nir_intrinsic_store_global_etna:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_store_global_amd:
+    case nir_intrinsic_store_buffer_amd:
+    case nir_intrinsic_store_ssbo:
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_intrinsics.py b/ios18/sources/Mesa/src/compiler/nir/nir_intrinsics.py
+index 94b98cbb..defed7ca 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_intrinsics.py
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_intrinsics.py
+@@ -1686,6 +1686,24 @@ store("shared_ir3", [1], [BASE, ALIGN_MUL, ALIGN_OFFSET])
+ # src[] = { offset }.
+ load("shared_ir3", [1], [BASE, ALIGN_MUL, ALIGN_OFFSET], [CAN_ELIMINATE])
+ 
++# IR3-specific load/store global intrinsics. They take a 64-bit base address
++# and a 32-bit offset.  The hardware will add the base and the offset, which
++# saves us from doing 64-bit math on the base address.
++
++# src[] = { value, address(vec2 of hi+lo uint32_t), offset }.
++# const_index[] = { write_mask, align_mul, align_offset }
++# Final address is calculated as `address + ((offset + BASE) << OFFSET_SHIFT)
++# `offset` is sign-extended to 64-bits first so the offset calculation does not
++# cause 32-bit overflows.
++# a6xx has another shift field which only applies to `offset`; this is not
++# represented here.
++store("global_ir3", [1, 1], indices=[ACCESS, ALIGN_MUL, ALIGN_OFFSET, OFFSET_SHIFT, BASE])
++# src[] = { address(vec2 of hi+lo uint32_t), offset }.
++# const_index[] = { access, align_mul, align_offset }
++# the alignment applies to the base address
++# Final address is calculated as for @store_global_ir3
++load("global_ir3", [1, 1], indices=[ACCESS, ALIGN_MUL, ALIGN_OFFSET, RANGE_BASE, RANGE, OFFSET_SHIFT, BASE], flags=[CAN_ELIMINATE])
++
+ # Etnaviv-specific load/glboal intrinsics. They take a 32-bit base address and
+ # a 32-bit offset, which doesn't need to be an immediate.
+ # src[] = { value, address, 32-bit offset }.
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_lower_io.c b/ios18/sources/Mesa/src/compiler/nir/nir_lower_io.c
+index 4f44dc18..4dc307b1 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_lower_io.c
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_lower_io.c
+@@ -1064,6 +1064,7 @@ nir_get_io_offset_src_number(const nir_intrinsic_instr *instr)
+    case nir_intrinsic_load_global_bounded:
+    case nir_intrinsic_load_global_constant_offset:
+    case nir_intrinsic_load_global_constant_bounded:
++   case nir_intrinsic_load_global_ir3:
+    case nir_intrinsic_load_global_offset:
+    case nir_intrinsic_store_output:
+    case nir_intrinsic_store_pixel_local:
+@@ -1113,6 +1114,7 @@ nir_get_io_offset_src_number(const nir_intrinsic_instr *instr)
+    case nir_intrinsic_store_buffer_amd:
+    case nir_intrinsic_store_ssbo_intel:
+    case nir_intrinsic_store_global_amd:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_global_atomic_amd:
+       return 2;
+    case nir_intrinsic_load_ssbo_ir3:
+@@ -1260,6 +1262,7 @@ nir_get_io_data_src_number(const nir_intrinsic_instr *intr)
+    case nir_intrinsic_store_global_block_intel:
+    case nir_intrinsic_store_global_amd:
+    case nir_intrinsic_store_global_2x32:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_store_global_etna:
+    case nir_intrinsic_store_global_nv:
+    case nir_intrinsic_store_scratch:
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_opt_offsets.c b/ios18/sources/Mesa/src/compiler/nir/nir_opt_offsets.c
+index 64e0243a..710bd45f 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_opt_offsets.c
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_opt_offsets.c
+@@ -392,6 +392,10 @@ process_instr(nir_builder *b, nir_instr *instr, void *s)
+       return try_fold_load_store(b, intrin, state, 0, 0, get_max(state, intrin, 0), false);
+    case nir_intrinsic_isbewr_nv:
+       return try_fold_load_store(b, intrin, state, 1, 0, get_max(state, intrin, 0), false);
++   case nir_intrinsic_load_global_ir3:
++      return try_fold_load_store(b, intrin, state, 1, 0, get_max(state, intrin, state->options->global_max), need_nuw);
++   case nir_intrinsic_store_global_ir3:
++      return try_fold_load_store(b, intrin, state, 2, 0, get_max(state, intrin, state->options->global_max), need_nuw);
+ 
+    case nir_intrinsic_load_global_intel:
+       return try_fold_load_store(b, intrin, state, 0, 0, UINT32_MAX, false);
+diff --git a/ios18/sources/Mesa/src/compiler/nir/nir_opt_preamble.c b/ios18/sources/Mesa/src/compiler/nir/nir_opt_preamble.c
+index d9a8d133..47f4e680 100644
+--- a/ios18/sources/Mesa/src/compiler/nir/nir_opt_preamble.c
++++ b/ios18/sources/Mesa/src/compiler/nir/nir_opt_preamble.c
+@@ -249,6 +249,7 @@ can_move_intrinsic(nir_intrinsic_instr *instr, opt_preamble_ctx *ctx)
+    case nir_intrinsic_load_ssbo:
+    case nir_intrinsic_load_ssbo_intel:
+    case nir_intrinsic_load_ssbo_ir3:
++   case nir_intrinsic_load_global_ir3:
+    case nir_intrinsic_load_global_offset:
+    case nir_intrinsic_load_agx:
+       return (nir_intrinsic_access(instr) & ACCESS_CAN_REORDER) &&
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_a4xx.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_a4xx.c
+index 3ad6cdad..745d1a82 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_a4xx.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_a4xx.c
+@@ -524,7 +524,7 @@ const struct ir3_context_funcs ir3_a4xx_funcs = {
+    .emit_intrinsic_store_image = emit_intrinsic_store_image,
+    .emit_intrinsic_atomic_image = emit_intrinsic_atomic_image,
+    .emit_intrinsic_image_size = emit_intrinsic_image_size_tex,
+-   .emit_intrinsic_load_global = emit_intrinsic_load_global,
+-   .emit_intrinsic_store_global = emit_intrinsic_store_global,
++   .emit_intrinsic_load_global_ir3 = NULL,
++   .emit_intrinsic_store_global_ir3 = NULL,
+    .emit_intrinsic_atomic_global = emit_intrinsic_atomic_global,
+ };
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_a6xx.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_a6xx.c
+index 07a7ac22..d852d656 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_a6xx.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_a6xx.c
+@@ -433,8 +433,9 @@ emit_intrinsic_image_size(struct ir3_context *ctx, nir_intrinsic_instr *intr,
+ }
+ 
+ static void
+-emit_intrinsic_load_global(struct ir3_context *ctx, nir_intrinsic_instr *intr,
+-                           struct ir3_instruction **dst)
++emit_intrinsic_load_global_ir3(struct ir3_context *ctx,
++                               nir_intrinsic_instr *intr,
++                               struct ir3_instruction **dst)
+ {
+    struct ir3_builder *b = &ctx->build;
+    unsigned dest_components = nir_intrinsic_dest_components(intr);
+@@ -463,7 +464,8 @@ emit_intrinsic_load_global(struct ir3_context *ctx, nir_intrinsic_instr *intr,
+ }
+ 
+ static void
+-emit_intrinsic_store_global(struct ir3_context *ctx, nir_intrinsic_instr *intr)
++emit_intrinsic_store_global_ir3(struct ir3_context *ctx,
++                                nir_intrinsic_instr *intr)
+ {
+    struct ir3_builder *b = &ctx->build;
+    struct ir3_instruction *value, *addr;
+@@ -573,7 +575,7 @@ const struct ir3_context_funcs ir3_a6xx_funcs = {
+    .emit_intrinsic_store_image = emit_intrinsic_store_image,
+    .emit_intrinsic_atomic_image = emit_intrinsic_atomic_image,
+    .emit_intrinsic_image_size = emit_intrinsic_image_size,
+-   .emit_intrinsic_load_global = emit_intrinsic_load_global,
+-   .emit_intrinsic_store_global = emit_intrinsic_store_global,
++   .emit_intrinsic_load_global_ir3 = emit_intrinsic_load_global_ir3,
++   .emit_intrinsic_store_global_ir3 = emit_intrinsic_store_global_ir3,
+    .emit_intrinsic_atomic_global = emit_intrinsic_atomic_global,
+ };
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler.h b/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler.h
+index 5bc4302b..63d61882 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler.h
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler.h
+@@ -20,6 +20,8 @@
+ 
+ BEGINC;
+ 
++void ir3_sched_set_tight_sy_cap(int cap);
++
+ struct ir3_ra_reg_set;
+ struct ir3_shader;
+ 
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler_nir.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler_nir.c
+index 8e44d2f7..441b0e02 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -2904,12 +2904,14 @@ emit_intrinsic(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+       break;
+ 
+    case nir_intrinsic_store_global:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_store_global_offset:
+-      ctx->funcs->emit_intrinsic_store_global(ctx, intr);
++      ctx->funcs->emit_intrinsic_store_global_ir3(ctx, intr);
+       break;
+    case nir_intrinsic_load_global:
++   case nir_intrinsic_load_global_ir3:
+    case nir_intrinsic_load_global_offset:
+-      ctx->funcs->emit_intrinsic_load_global(ctx, intr, dst);
++      ctx->funcs->emit_intrinsic_load_global_ir3(ctx, intr, dst);
+       break;
+ 
+    case nir_intrinsic_load_ubo:
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_context.h b/ios18/sources/Mesa/src/freedreno/ir3/ir3_context.h
+index d5563214..82a63e87 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_context.h
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_context.h
+@@ -162,11 +162,11 @@ struct ir3_context_funcs {
+    void (*emit_intrinsic_image_size)(struct ir3_context *ctx,
+                                      nir_intrinsic_instr *intr,
+                                      struct ir3_instruction **dst);
+-   void (*emit_intrinsic_load_global)(struct ir3_context *ctx,
+-                                      nir_intrinsic_instr *intr,
+-                                      struct ir3_instruction **dst);
+-   void (*emit_intrinsic_store_global)(struct ir3_context *ctx,
+-                                       nir_intrinsic_instr *intr);
++   void (*emit_intrinsic_load_global_ir3)(struct ir3_context *ctx,
++                                          nir_intrinsic_instr *intr,
++                                          struct ir3_instruction **dst);
++   void (*emit_intrinsic_store_global_ir3)(struct ir3_context *ctx,
++                                           nir_intrinsic_instr *intr);
+    struct ir3_instruction *(*emit_intrinsic_atomic_global)(
+       struct ir3_context *ctx, nir_intrinsic_instr *intr);
+ };
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_ldg_stg.h b/ios18/sources/Mesa/src/freedreno/ir3/ir3_ldg_stg.h
+index d94de4da..5c6dd621 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_ldg_stg.h
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_ldg_stg.h
+@@ -78,7 +78,9 @@ struct ldg_stg_offset {
+ static struct ldg_stg_offset
+ ldg_stg_offset(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+ {
+-   assert(intr->intrinsic == nir_intrinsic_load_global_offset ||
++   assert(intr->intrinsic == nir_intrinsic_load_global_ir3 ||
++          intr->intrinsic == nir_intrinsic_store_global_ir3 ||
++          intr->intrinsic == nir_intrinsic_load_global_offset ||
+           intr->intrinsic == nir_intrinsic_store_global_offset ||
+           intr->intrinsic == nir_intrinsic_load_global ||
+           intr->intrinsic == nir_intrinsic_store_global);
+@@ -94,7 +96,8 @@ ldg_stg_offset(struct ir3_context *ctx, nir_intrinsic_instr *intr)
+       assert(nir_intrinsic_offset_shift(intr) == 0);
+    } else {
+       ASSERTED unsigned bit_size =
+-          intr->intrinsic == nir_intrinsic_load_global_offset
++          (intr->intrinsic == nir_intrinsic_load_global_ir3 ||
++           intr->intrinsic == nir_intrinsic_load_global_offset)
+             ? intr->def.bit_size
+             : intr->src[0].ssa->bit_size;
+       assert(nir_intrinsic_offset_shift(intr) == ffs(bit_size / 8) - 1);
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.c
+index 6e6f09e7..72548da6 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.c
+@@ -6,6 +6,8 @@
+  *    Rob Clark <robclark@freedesktop.org>
+  */
+ 
++#include <stdlib.h>
++
+ #include "util/u_debug.h"
+ #include "util/u_dynarray.h"
+ #include "util/u_math.h"
+@@ -2223,3 +2225,94 @@ ir3_nir_is_preamble_speculatable(nir_shader *s)
+ 
+    return true;
+ }
++
++/* NativeMetal A7xx icache helper: when NM_AIR_ICACHE_UNROLL_CAP is set,
++ * prevent unrolling of loop bodies that exceed the requested body-size cap
++ * once the shader is large enough to be icache-bound.  The default
++ * (cap == 0 or unset) is a no-op, matching upstream NativeMetal's cache tag.
++ */
++static unsigned
++ir3_count_cf_instrs(struct exec_list *list)
++{
++   unsigned count = 0;
++
++   foreach_list_typed(nir_cf_node, node, node, list) {
++      switch (node->type) {
++      case nir_cf_node_block:
++         nir_foreach_instr (instr, nir_cf_node_as_block(node)) {
++            (void)instr;
++            count++;
++         }
++         break;
++      case nir_cf_node_if: {
++         nir_if *nif = nir_cf_node_as_if(node);
++         count += ir3_count_cf_instrs(&nif->then_list);
++         count += ir3_count_cf_instrs(&nif->else_list);
++         break;
++      }
++      case nir_cf_node_loop: {
++         nir_loop *loop = nir_cf_node_as_loop(node);
++         count += ir3_count_cf_instrs(&loop->body);
++         break;
++      }
++      default:
++         break;
++      }
++   }
++
++   return count;
++}
++
++static void
++ir3_cap_cf_loops(struct exec_list *list, unsigned cap)
++{
++   foreach_list_typed(nir_cf_node, node, node, list) {
++      switch (node->type) {
++      case nir_cf_node_if: {
++         nir_if *nif = nir_cf_node_as_if(node);
++         ir3_cap_cf_loops(&nif->then_list, cap);
++         ir3_cap_cf_loops(&nif->else_list, cap);
++         break;
++      }
++      case nir_cf_node_loop: {
++         nir_loop *loop = nir_cf_node_as_loop(node);
++         if (loop->control != nir_loop_control_unroll &&
++             ir3_count_cf_instrs(&loop->body) > cap) {
++            loop->control = nir_loop_control_dont_unroll;
++         }
++         ir3_cap_cf_loops(&loop->body, cap);
++         break;
++      }
++      default:
++         break;
++      }
++   }
++}
++
++void
++ir3_nir_cap_icache_loop_unroll(nir_shader *nir)
++{
++   const char *cap_env = getenv("NM_AIR_ICACHE_UNROLL_CAP");
++   const int cap = cap_env ? atoi(cap_env) : 0;
++   if (cap <= 0)
++      return;
++
++   const char *min_env = getenv("NM_AIR_ICACHE_UNROLL_MIN_TOTAL");
++   const int min_total = min_env ? atoi(min_env) : 900;
++   unsigned total = 0;
++
++   nir_foreach_function_impl (impl, nir) {
++      nir_foreach_block (block, impl) {
++         nir_foreach_instr (instr, block) {
++            (void)instr;
++            total++;
++         }
++      }
++   }
++
++   if (total < (unsigned)min_total)
++      return;
++
++   nir_foreach_function_impl (impl, nir)
++      ir3_cap_cf_loops(&impl->body, (unsigned)cap);
++}
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.h b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.h
+index 4e9cff95..a063dca4 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.h
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir.h
+@@ -120,6 +120,8 @@ bool ir3_nir_lower_subgroups_filter(const nir_intrinsic_instr *intrin, const voi
+ bool ir3_nir_lower_shuffle(nir_shader *nir, struct ir3_shader *shader);
+ bool ir3_nir_opt_subgroups(nir_shader *nir, struct ir3_shader_variant *v);
+ 
++void ir3_nir_cap_icache_loop_unroll(nir_shader *nir);
++
+ nir_def *ir3_get_shared_driver_ubo(nir_builder *b,
+                                    const struct ir3_driver_ubo *ubo);
+ nir_def *ir3_get_driver_ubo(nir_builder *b, struct ir3_driver_ubo *ubo);
+@@ -177,6 +179,7 @@ is_intrinsic_store(nir_intrinsic_op op)
+    case nir_intrinsic_store_ssbo:
+    case nir_intrinsic_store_shared:
+    case nir_intrinsic_store_global:
++   case nir_intrinsic_store_global_ir3:
+       return true;
+    default:
+       return false;
+@@ -193,6 +196,7 @@ is_intrinsic_load(nir_intrinsic_op op)
+    case nir_intrinsic_load_ubo:
+    case nir_intrinsic_load_shared:
+    case nir_intrinsic_load_global:
++   case nir_intrinsic_load_global_ir3:
+    case nir_intrinsic_load_const_ir3:
+       return true;
+    default:
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir_lower_io_offsets.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir_lower_io_offsets.c
+index 77d3b161..752afb56 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir_lower_io_offsets.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_nir_lower_io_offsets.c
+@@ -275,7 +275,8 @@ lower_offset_for_global(nir_builder *b, nir_intrinsic_instr *intr,
+       return false;
+    }
+ 
+-   unsigned bit_size = intr->intrinsic == nir_intrinsic_load_global_offset
++   unsigned bit_size = (intr->intrinsic == nir_intrinsic_load_global_ir3 ||
++                        intr->intrinsic == nir_intrinsic_load_global_offset)
+                           ? intr->def.bit_size
+                           : intr->src[0].ssa->bit_size;
+ 
+@@ -340,7 +341,9 @@ lower_io_offsets_block(nir_block *block, nir_builder *b, void *mem_ctx,
+          progress = true;
+       }
+ 
+-      if (intr->intrinsic == nir_intrinsic_load_global_offset ||
++      if (intr->intrinsic == nir_intrinsic_load_global_ir3 ||
++          intr->intrinsic == nir_intrinsic_store_global_ir3 ||
++          intr->intrinsic == nir_intrinsic_load_global_offset ||
+           intr->intrinsic == nir_intrinsic_store_global_offset) {
+          progress |= lower_offset_for_global(b, intr, c);
+       }
+@@ -393,6 +396,8 @@ ir3_nir_max_imm_offset(nir_intrinsic_instr *intrin, const void *data)
+       if (!compiler->info->props.has_ssbo_imm_offsets)
+          return 0;
+       return 127; /* stib.b */
++   case nir_intrinsic_load_global_ir3:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_load_global_offset:
+    case nir_intrinsic_store_global_offset:
+       /* The immediate offset field is larger for ldg/stg than for their .a
+@@ -412,6 +417,8 @@ bool
+ ir3_nir_allow_base_offset_wrap(nir_intrinsic_instr *intrin, const void *data)
+ {
+    switch (intrin->intrinsic) {
++   case nir_intrinsic_load_global_ir3:
++   case nir_intrinsic_store_global_ir3:
+    case nir_intrinsic_load_global_offset:
+    case nir_intrinsic_store_global_offset:
+       return false;
+diff --git a/ios18/sources/Mesa/src/freedreno/ir3/ir3_sched.c b/ios18/sources/Mesa/src/freedreno/ir3/ir3_sched.c
+index 3f7bb6fb..0998cfa1 100644
+--- a/ios18/sources/Mesa/src/freedreno/ir3/ir3_sched.c
++++ b/ios18/sources/Mesa/src/freedreno/ir3/ir3_sched.c
+@@ -12,6 +12,15 @@
+ #include "ir3.h"
+ #include "ir3_compiler.h"
+ 
++/* NativeMetal A7xx occupancy helper: 0 restores Mesa default (8). */
++static int tight_sy_cap = 0;
++
++void
++ir3_sched_set_tight_sy_cap(int cap)
++{
++   tight_sy_cap = cap;
++}
++
+ #if MESA_DEBUG
+ #define SCHED_DEBUG (ir3_shader_debug & IR3_DBG_SCHEDMSGS)
+ #else
+@@ -670,10 +679,11 @@ should_defer(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+     * and prevents unacceptably large increases in register pressure from too
+     * many outstanding texture instructions.
+     */
+-   if (ctx->sy_index - ctx->first_outstanding_sy_index >= 8 && is_sy_producer(instr))
++   const int sy_cap = tight_sy_cap > 0 ? tight_sy_cap : 8;
++   if (ctx->sy_index - ctx->first_outstanding_sy_index >= sy_cap && is_sy_producer(instr))
+       return true;
+ 
+-   if (ctx->ss_index - ctx->first_outstanding_ss_index >= 8 && is_ss_producer(instr))
++   if (ctx->ss_index - ctx->first_outstanding_ss_index >= sy_cap && is_ss_producer(instr))
+       return true;
+ 
+    return false;

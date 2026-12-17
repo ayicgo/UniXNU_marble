@@ -1,0 +1,203 @@
+{
+  "schema": "fox-marble-ios18/build-manifest/v1",
+  "generated_at": "2026-12-17T09:23:45+08:00",
+  "status": "native-metal-c759a86-fix2-mesa-v115-20261217：在官方 upstream/main 9ab2d5a 合入（c759a86）与 FOX SP_CS_BASE 修复（78bc9b7）基础上，以本地 Mesa 兼容补丁启用 nir_load/store_global_ir3 与 ir3_sched_set_tight_sy_cap（NM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1 / NM_AIR_MESA_HAS_TIGHT_SY_CAP=1），重编 Mesa 静态库与 NativeMetal fix2，打包并安装到 boot_b；真机锁屏/主屏/设置/关于正常，无 submit 失败，快照 display transfers 1511 / ret 1511 / rej 0 / val 5，原生 Metal opens=94 calls=6950；_mem_size=0x400000000（16 GiB），Data 128 GiB（About Capacity 137 GB / Available 136.17 GB）。",
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "previous_current": "native-metal-c759a86-fix1-20261217（归档于 records/archive/persistent-ios18-20261217-native-metal-fix1.json、records/archive/build-manifest-native-metal-fix1.json、records/archive/verification-index-native-metal-fix1.md）",
+  "mode": "persistent-ufs-firmware-resident-usb",
+  "device": {
+    "name": "marble",
+    "model": "Redmi Note 12 Turbo / POCO F5",
+    "soc": "SM7475-AB V53",
+    "arch": "arm64e",
+    "ram": "16 GiB",
+    "serial": "b8b252c5",
+    "os": "iOS 18.7.11 22H384",
+    "ui_identity": "iPhone16,2 / iPhone 15 Pro Max / D84 / generation 1602"
+  },
+  "environment": {
+    "workspace": "/Volumes/Untitled/marble/FOX",
+    "device_repo": "/Volumes/Untitled/marble/FOX/work/UniXNU-marble",
+    "outputs": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal",
+    "candidate_dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115",
+    "native_metal_repo": "/Volumes/Untitled/marble/FOX/work/upstream/NativeMetal",
+    "native_metal_branch": "port/marble-a725-ios18",
+    "native_metal_official_upstream": "9ab2d5afa41a32601cbdb9a6d870a22409c403e9",
+    "native_metal_merged_commit": "c759a86896a71afb9b49b6d270871ea5ca7272fa",
+    "native_metal_head": "78bc9b7256eeef91c682ccb5302bc15dd278fb43"
+  },
+  "kernel": {
+    "xnu_version": "11417.140.69",
+    "xnu_revision": "43a90889846e00bfb5cf1d255cdc0a701a1e05a4",
+    "darwin_version": "24.6.0",
+    "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/kernel.macho",
+    "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+    "bytes": 60882944
+  },
+  "storage": {
+    "boot_slot": "b",
+    "boot_a_modified": false,
+    "data_logical_bytes": 137438953472,
+    "data_logical_gib": 128,
+    "data_offset": 12885929984,
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55",
+    "unixnu_bytes": 150325932032,
+    "unixnu_kernel_seed_offset": 11828985856,
+    "android_userdata_first_block": 3107328,
+    "android_userdata_new_last_block": 25179647,
+    "android_userdata_new_bytes": 90408360960,
+    "note": "Android 保留在 A 分区与缩容后的 userdata；iOS 放 boot_b，Data 128 GiB 位于 unixnu 内。"
+  },
+  "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 qbt=1 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 marble-haptics=2 rootstage-runtime-usb=3 marble-native-services=0 cpus=7 smp=1 marble-skip-setup=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1 enable-acsleep=1",
+  "artifacts": {
+    "persistent_boot_image": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/marble_persistent_boot.img",
+      "bytes": 48439296,
+      "sha256": "40f8830a648c03b7a7e1b28c4fa5668fb00a2959ae69dc53bee25768bd6d71b1"
+    },
+    "kernel_seed": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/KernelSeed.bin",
+      "bytes": 73256960,
+      "sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9",
+      "ufs_offset": 11828985856
+    },
+    "root_manifest": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/root_manifest.bin",
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "merged_gpuaddon": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/merged.gpuaddon",
+      "bytes": 46323760,
+      "files": 621,
+      "sha256": "4d781d0c8c206e89571fbfdb362f23327ac52857d27f8bc8bf16721ad7b31dea"
+    },
+    "firmware_bin": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/firmware.bin",
+      "bytes": 48423210,
+      "sha256": "eb2d30bc186b37ba3a0bf18c89af5510a36d998cef95a413cbd5c1f6f97cadff"
+    },
+    "persistent_boot_json": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/persistent-boot.json",
+      "bytes": 3884,
+      "sha256": "d3395874e67e7a8d48b2f7b0103c618ea7419b89c731b85d2a0e4b19b8a3e8d4"
+    },
+    "volume_img": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/volume.img",
+      "bytes": 51380224,
+      "sha256": "277b8ce8ace86682020d93d652c4c170632820d2f305954d0322e07b9f86d246"
+    },
+    "gpu_addon": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/metal.gpuaddon",
+      "bytes": 40033696,
+      "entries": 115,
+      "sha256": "bccba71e4d9496a51f95c4a4dd2a264a8f95fa91174592265e00ca238e8ef0ca",
+      "note": "含 addons/NativeAdrenoMetal.publish 与 wallpaper/event-timing addon；fix2 NativeAdrenoMetal 写入其中。"
+    },
+    "userspace_json": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/userspace.json",
+      "bytes": 2511,
+      "sha256": "8f194eaf7135647c032faa567476d2764038be347713dabfb037ffb80783695d",
+      "publish": true,
+      "native_metal_commit": "78bc9b7256eeef91c682ccb5302bc15dd278fb43"
+    },
+    "phone_ui_dylib_sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4",
+    "native_adreno_metal_sha256": "06a4ec1d0d74968e30c4b0bc00bad74ca6a8d66e9bec4e197d74ec933e88a6d8",
+    "native_adreno_metal_bytes": 9342272,
+    "bundle_cdhash": "41f059b188b16ce087018f6d95429595451ab538",
+    "phone_ui_cdhash": "03a1986e6cdf3b1d2dd983fc3787b605399791d9",
+    "owner_trustcache_sha256": "cc13ed41af8e7c6882d733e6fd89bd5b4ad0776007f78c477f9eea99aaae4292",
+    "owner_trustcache_bytes": 72,
+    "mesa_compat_patch": {
+      "path": "records/persistent-ios18-20261217-native-metal-fix2-mesa.patch",
+      "lines": 452,
+      "sha256": "10f35938945b25187eaa33b0e10295a2ffd5ad2ecfbf87fd811829bc6aab698a"
+    }
+  },
+  "verification": {
+    "clean_boot": true,
+    "ui_lock": true,
+    "ui_home": true,
+    "ui_settings": true,
+    "ui_about": true,
+    "submit_failures": 0,
+    "about_capacity": "137 GB",
+    "about_available": "136.17 GB",
+    "about_ios_version": "18.7.11",
+    "about_model": "iPhone 15 Pro Max",
+    "memory": {
+      "mem_size": 17179869184,
+      "mem_size_hex": "0x400000000",
+      "mem_size_gib": 16,
+      "max_mem": 14763933696,
+      "max_mem_hex": "0x36fffc000",
+      "max_mem_gib": 13.75,
+      "page_size": 4096,
+      "source": "fix2 启动后 RootStage retained kernel symbols _mem_size/_max_mem/_max_mem_actual/_page_size; DarwinBoot screen prints Kernel RAM 0x400000000 bytes"
+    },
+    "display": {
+      "transfers": 1511,
+      "frames": 10,
+      "retirements": 1511,
+      "rejections": 0,
+      "validation": 5,
+      "observed": "fix2 启动并完成锁屏/主屏/设置/通用/关于回归后快照；持续触摸保持唤醒，停止交互后约 6 秒 powerstate 0"
+    },
+    "metal": {
+      "opens": 94,
+      "calls": 6950,
+      "closes": 86,
+      "reads": 552,
+      "publish_marker": "addons/NativeAdrenoMetal.publish",
+      "addon_mount": "files=621 written=1 reused=620 failed=0 mount=5/0",
+      "init": "Adreno 725 Metal accelerator published chip=7030002; native Metal initialization result=0"
+    },
+    "evidence": {
+      "lock_png": "work/UniXNU-marble/records/persistent-ios18-20261217-native-metal-fix2-lock.png",
+      "lock_png_sha256": "b04f0f19dd6d1dec92853eca545bfa7040123eaa84f8ac5e657805d4f0b75656",
+      "home_png": "work/UniXNU-marble/records/persistent-ios18-20261217-native-metal-fix2-home.png",
+      "home_png_sha256": "609818ab5fe9637c3378e2eb7ddf1ed4ad4ac39d31b82e74c15e0c607f15b8e4",
+      "about_png": "work/UniXNU-marble/records/persistent-ios18-20261217-native-metal-fix2-about.png",
+      "about_png_sha256": "08d2f18117c478080f75c3b556bd174703b966b88ea3097d2c8f0c72f62704ff",
+      "install_record": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/install-backup/installation.json"
+    }
+  },
+  "known_issues": [
+    {
+      "component": "cameracaptured",
+      "status": "crash-loop",
+      "detail": "fix2 日志 cameracaptured 退出 81 次，每约 7-10 秒一次 namespace=0 code=100 (0x100)；metal_rows 仍显示 newRenderPSO -> nil (unsupported color[0] mtlFmt=540 vs=colorCubeVertex fs=color...)。",
+      "impact": "未影响 UI、显示、存储；相机功能未验证。"
+    },
+    {
+      "component": "MercuryPosterExtension",
+      "status": "crash-loop-on-wake",
+      "detail": "fix2 日志 MercuryPosterExtension exit namespace=2 code=b 共 5 次（pc 约 1053-105b，ASLR），伴随 Sandbox deny(1) iokit-open-user-client AGXDeviceUserClient 并重新拉起；锁屏/主屏仍正常渲染。",
+      "impact": "锁屏渐变壁纸与主屏显示正常；壁纸扩展崩溃原因未定位，需对照旧 clean_klog 与 9ab2d5a 合入后的权限/壁纸扩展路径。"
+    },
+    {
+      "component": "power-management",
+      "status": "open",
+      "detail": "无交互时 request_power_change powerstate 0 约在最后触摸后 6 秒出现（133.57 wake -> 139.84 sleep；持续操作时 wake 412.42 保持到 802.97）。",
+      "impact": "不影响 UI 渲染与持久化启动，但影响交互体验；需继续对照 iOS 自动锁屏设置与 marble-sleep=1/BackBoard idle timer。"
+    },
+    {
+      "component": "peripherals",
+      "status": "unverified",
+      "detail": "Wi-Fi、蓝牙、音频、触觉、视频、相机尚未逐项验证。"
+    }
+  ],
+  "open_items": [
+    "官方 NativeMetal 定制 Mesa fork 未公开；当前本地兼容 hook 按接口/调用语义实现，后续若可获取官方 Mesa pin 优先替换并重跑 AIR→NIR 回归与真机验证。",
+    "排查 MercuryPosterExtension exit namespace=2 code=b（5 次，伴随 AGXDeviceUserClient sandbox deny）与 cameracaptured 540/543 2-plane 崩溃循环（81 次）。",
+    "唤醒后约 6 秒自动 powerstate 0 的电源管理行为需对照 iOS 自动锁屏设置与 marble-sleep=1 进一步确认。",
+    "Wi-Fi/蓝牙/音频/触觉/视频/相机等非 UI 外设尚未系统验证。",
+    "整改 RUSTFLAGS=-D warnings 基线警告并补齐 cffdump / 主机 Metal shader 编译器后跑全部官方主机测试。",
+    "A/B 候选参数 sheng-metal-flow=1、sheng-dpu-scanout=2、sheng-gpu-timeline=1；默认保持当前清洁启动参数。"
+  ],
+  "links": {
+    "status": "work/UniXNU-marble/docs/IOS18-PORT.md",
+    "verification_index": "work/UniXNU-marble/docs/verification-index.md",
+    "record": "work/UniXNU-marble/records/persistent-ios18-20261217-native-metal-fix2.json"
+  }
+}

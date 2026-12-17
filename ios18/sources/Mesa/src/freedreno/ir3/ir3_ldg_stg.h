@@ -78,7 +78,9 @@ struct ldg_stg_offset {
 static struct ldg_stg_offset
 ldg_stg_offset(struct ir3_context *ctx, nir_intrinsic_instr *intr)
 {
-   assert(intr->intrinsic == nir_intrinsic_load_global_offset ||
+   assert(intr->intrinsic == nir_intrinsic_load_global_ir3 ||
+          intr->intrinsic == nir_intrinsic_store_global_ir3 ||
+          intr->intrinsic == nir_intrinsic_load_global_offset ||
           intr->intrinsic == nir_intrinsic_store_global_offset ||
           intr->intrinsic == nir_intrinsic_load_global ||
           intr->intrinsic == nir_intrinsic_store_global);
@@ -94,7 +96,8 @@ ldg_stg_offset(struct ir3_context *ctx, nir_intrinsic_instr *intr)
       assert(nir_intrinsic_offset_shift(intr) == 0);
    } else {
       ASSERTED unsigned bit_size =
-          intr->intrinsic == nir_intrinsic_load_global_offset
+          (intr->intrinsic == nir_intrinsic_load_global_ir3 ||
+           intr->intrinsic == nir_intrinsic_load_global_offset)
             ? intr->def.bit_size
             : intr->src[0].ssa->bit_size;
       assert(nir_intrinsic_offset_shift(intr) == ffs(bit_size / 8) - 1);

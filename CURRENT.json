@@ -1,8 +1,16 @@
 {
   "device": "marble",
   "system": "iOS 18.7.11 / 22H384",
-  "current": "outputs/UniXNU_marble/ios18-port/native-metal/current",
+  "layout": "persistent-ufs",
+  "current": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets",
+  "candidate": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "previous": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix1/persistent/assets",
   "image": "marble_temporary_boot.img",
+  "persistent_image": "marble_persistent_boot.img",
   "kernel": "kernel.macho",
-  "notes": "docs/IOS18-PORT.md"
+  "notes": "docs/IOS18-PORT.md",
+  "persistent": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/persistent-boot.json",
+  "manifest": "docs/build-manifest.json",
+  "verification": "docs/verification-index.md",
+  "record": "records/persistent-ios18-20261217-native-metal-fix2.json"
 }

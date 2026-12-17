@@ -5,6 +5,7 @@ import hashlib, json, os, shlex, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from marble_toolchain import llvm_bin, tool as llvm_tool
 TRIPLE = os.environ.get('UNIXNU_XNU_ARCH', 'arm64e') + '-apple-ios' + os.environ.get('UNIXNU_IOS_VERSION', '18.0')
 
 module = Path(sys.argv[1]).resolve()
@@ -96,7 +97,7 @@ keep.update({'_nw_wifi_control_transport_set', '_nw_wifi_control_attach', '_nw_w
 keep.add('_nw_wifi_set_platform')
 objs = [o for _, o, _ in jobs]
 names = set()
-llvm = Path(subprocess.run(['brew', '--prefix', 'llvm'], check=True, capture_output=True, text=True).stdout.strip()) / 'bin'
+llvm = llvm_bin()
 for o in raw_objects:
     r = subprocess.run([str(llvm / 'llvm-nm'), '-g', '--defined-only', str(o)], check=True, capture_output=True, text=True)
     for line in r.stdout.splitlines():

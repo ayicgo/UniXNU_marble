@@ -61,7 +61,9 @@ def main():
     parser.add_argument('--dram-size', type=lambda value: int(value, 0), required=True,
                         help='Actual observed DRAM size, e.g. 0x230000000')
     parser.add_argument('--owned-memory-size', type=lambda value: int(value, 0), default=None,
-                        help='Explicit DarwinBoot contiguous window request, 256 MiB..8 GiB in 2 MiB steps')
+                        help='Explicit DarwinBoot window request, 256 MiB..16 GiB in 2 MiB steps')
+    parser.add_argument('--owned-memory-excluded-ranges', type=lambda value: int(value, 0), default=None,
+                        help='Zeroed /chosen/darwinboot-memory-excluded table slots (1..4096) for a spanned window')
     parser.add_argument('--root-match-volume-uuid', default=None,
                         help='/chosen/root-matching: select the root by the UUID of an IOMedia (the standard source mechanism)')
     parser.add_argument('--unique-chip-id', type=lambda value: int(value, 16), default=None,
@@ -95,9 +97,12 @@ def main():
     if args.unique_chip_id is not None and not (0 < args.unique_chip_id < 1 << 64 and 0 < args.chip_id < 1 << 32):
         parser.error('--unique-chip-id must fit 8 bytes and --chip-id 4 bytes, both nonzero')
     if args.owned_memory_size is not None and (
-            not 0x10000000 <= args.owned_memory_size <= 0x200000000
+            not 0x10000000 <= args.owned_memory_size <= 0x400000000
             or args.owned_memory_size % 0x200000):
-        parser.error('Owned memory must be 256 MiB to 8 GiB, aligned to 2 MiB')
+        parser.error('Owned memory must be 256 MiB to 16 GiB, aligned to 2 MiB')
+    if args.owned_memory_excluded_ranges is not None:
+        if args.owned_memory_size is None or not 1 <= args.owned_memory_excluded_ranges <= 4096:
+            parser.error('--owned-memory-excluded-ranges requires --owned-memory-size and 1..4096 slots')
 
     try:
         cpu_regs = [int(value, 0) for value in args.cpu_regs.split(',')]
@@ -154,6 +159,8 @@ def main():
                           if (args.data_ramdisk or args.packed_data_ramdisk) and not args.persistent_data else []),
                         *( [('darwinboot-memory-size', struct.pack('<Q', args.owned_memory_size))]
                            if args.owned_memory_size else [] ),
+                        *( [('darwinboot-memory-excluded', bytes(16 * args.owned_memory_excluded_ranges))]
+                           if args.owned_memory_excluded_ranges else [] ),
                         ('dram-base', struct.pack('<Q', DRAM_BASE)),
                         ('dram-size', struct.pack('<Q', args.dram_size)),
                         # Image4 hash algorithm. The target iPad's DT specifies sha2-384 in /chosen; this

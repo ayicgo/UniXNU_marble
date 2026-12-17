@@ -1,20 +1,43 @@
-# marble · iOS 18.7.11 · 22H384
+# iOS 18.7.11（22H384）marble 移植现状
 
-执行 `./marble` 查看实际版本。采用七核 XNU、RootStage USB、120 Hz 和双环抢占。
+> 当前交付线：**原生 firmware resident USB 持久化项目** + 官方 NativeMetal `upstream/main 9ab2d5a` 合入 + 两项官方 AIR 优化启用（`native-metal-c759a86-fix2-mesa-v115-20261217`）。
+> 旧的临时 fastboot 基线、旧 `persistent-20261217` 与 fix1 基线数值已归档到 `records/archive/`，不再作为 current。
+> 当前产物路径、字节数与 SHA-256 只认 [`docs/build-manifest.json`](build-manifest.json) 与 [`docs/verification-index.md`](verification-index.md)；最新机读记录见 `records/persistent-ios18-20261217-native-metal-fix2.json`，设备安装副本见 `outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/install-backup/installation.json`，Mesa 兼容补丁见 `records/persistent-ios18-20261217-native-metal-fix2-mesa.patch`。
 
-用户确认 `hwdec-v16-rootstage` 可开机，报告调暗、调亮时闪屏，休眠后点按反复闪烁、唤醒困难。原包带旧 EFI 与蓝牙连接代码，视频固件依赖 Data。重建后真机开机通过。包内同步面板高速亮度命令、USB 恢复与蓝牙会话管理，带入 `vpu20_4v.mbn`，移除触觉诊断任务。
+## 当前状态（2026-12-17）
 
-下表按功能保留真机结论。开机验收覆盖系统界面进程，各功能沿用注明的测试范围。
+| 项目 | 状态 | 证据 |
+|---|---|---|
+| 设备/SoC/内存 | marble / SM7475-AB V53 / 16 GiB | `_mem_size=0x400000000` |
+| 系统 | iOS 18.7.11 22H384；UI 身份 iPhone15 Pro Max（1602） | 设置 → 关于（`records/persistent-ios18-20261217-native-metal-fix2-about.png`） |
+| 启动方式 | 持久化：`boot_b` 写持久化镜像，`unixnu` 存 KernelSeed/root_manifest；`boot_a` 未改 | fastboot + recovery ADB 安装记录 |
+| 内核 | XNU 11417.140.69 / Darwin 24.6.0，`d59a8b39…` | `upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/kernel.macho` |
+| 持久化镜像 | 48,439,296 B，`40f8830a…` | `upstream-merge-c759a86-fix2-mesa-v115/persistent/assets/marble_persistent_boot.img` |
+| UFS 系统窗口 | KernelSeed 位于 unixnu offset `11828985856`，`eb421eb6…`；root_manifest `58f50244…` | `install-backup/installation.json` 的 `kernel_window_sha256=eb421eb6…` |
+| iOS Data | 128 GiB logical（137,438,953,472 B），UUID `931BD214-5A94-47D4-828F-9B782A272D55` | About 显示 Capacity 137 GB / Available 136.17 GB |
+| Android 保留 | A 分区保留；userdata 保留 90.4 GB（22,072,311 blocks） | `storage_images.json` / `storage_plan.json` |
+| 显示 | MarbleDisplay：transfers 1511 / ret 1511 / rej 0 / val 5；锁屏、主屏、设置、关于均正常 | `records/persistent-ios18-20261217-native-metal-fix2-home.png` |
+| 原生 Metal | 官方 `9ab2d5a` 合入 + FOX SP_CS_BASE 修复 `78bc9b7`；addons publish marker 生效；`MarbleMetal` 挂载 `files=621 written=1 reused=620 mount=5/0`；`opens=94 calls=6950`；已启用 `nir_load/store_global_ir3` 与 `ir3_sched_set_tight_sy_cap` | 内核日志 + `_native_adreno_metal_diag` |
+| 16 GiB 内存 | `_mem_size=16 GiB`；`_max_mem=_max_mem_actual=14,763,933,696 B`（约 13.75 GiB usable）；page 4 KiB | RootStage retained kernel 符号 + DarwinBoot 屏幕 `Kernel RAM: 0x400000000 bytes` |
+| 相机捕获 | `cameracaptured` 每约 7–10 秒退出一次（`code=0x100`）；`newRenderPSO` 不支持 `MTLPixelFormat 540`（RGB8_420_2P 2-plane 渲染目标） | 见下方“已知问题” |
 
-| 功能 | 已观察到的结果 | 下次验证 |
-| --- | --- | --- |
-| 启动与存储 | UFS 启动，64 GiB Data，RootStage 可读内核日志。Apple USB 曾配对并运行 SSH。`ufs-v3` 真机开机通过：32 槽写合并请求列表、GIC SPI 265 中断、Auto-Hibernate 8（`AHIT=0xc0a`，10 ms）、零拷贝 PRDT、固态介质与 1 MiB 传输声明、16 份并发缓冲池（根卷 256 KiB / Data 512 KiB）与写缓存生效（峰值 25 并发槽、32.1 万次零拷贝、根卷池等待由 12437 降至 214、中断超时由 3234 降至 138、Data 读均耗时 133 us、写均耗时 32 us、零毒化）；SM7475 `apps_smmu` 无硬件 ATOS，默认保持 bypass。`ufs-v4` 优先注册 Data 卷占用 `disk0`（对应 `MobileGestalt` `NANDSize`）并在 `vfs_getattr` 为根卷及 SystemOS 联合挂载镜像 Data 容器总容量与空闲空间、保留根卷自身已用块数，真机实测通过（内核累计 2962 次映射零报错，`data_total=64.00 GiB`、`data_avail=46.89 GiB`，用户确认系统设置显示已用 16 / 69 GB） | 两种 USB 模式分别验证拔插和锁屏重连；按需验证 SM7475 Stage-1 一致性（`marble-ufs-coherent=1`）与长时待机功耗 |
-| NativeMetal 与 GLES | 桌面、Safari、设置可渲染，动态条纹和游戏字体修复。v13 强制 SYSMEM 后出现闪烁和发热，v14 恢复 GMEM、程序复用及 IOSurface 围栏等待 | Arcaea 实际游玩核对丢字、Sky 音符和闪烁，复测 PiliPlus 画面 |
-| 视频 | v7 播放 H.264、HEVC 8 位 1080p60 和 HEVC 10 位 4K30，PiliPlus 729 帧零丢帧 | VP9 实际解码和连续切换视频 |
-| Infuse 8.3.5 | 关闭开关后 InfusePlus 仍因 `remainingLabelType` 闪退。手机现用移除插件、跳过 CloudKit 初始化的本地测试包。H.264 1080p 输入输出各 11 帧，零丢帧。MetalFX 创建空间缩放器时触发 `computeFunction must not be nil` | 从 `infuse+0xc3b6f8` → `newSpatialScalerWithDevice:` 查计算函数为何为空，核对 NativeMetal 的 MetalFX 支持 |
-| 音频与触觉 | perf-v2 两轮熄屏恢复后游戏有声。内核自检可振动 | 主动锁屏后播放、系统触觉入口 |
-| 显示与电源 | 标准与放大视图、自动锁屏、调频有真机记录。高速亮度写入通过主机回归测试 | 观察自动调暗、点按回亮、深睡后触摸和实体键唤醒。验证电池统计，接入环境光与原彩 |
-| 网络与蓝牙 | Wi-Fi 关联、DHCP、睡眠恢复收包。鼠标可配对和重连，AirPods 出盒掉线 | 蓝牙音频、键盘及多设备连接 |
-| 界面 | 标准缩放恢复多处布局，手动锁屏可触发 SpringBoard | 键盘右缘裁切、照片墙纸添加、横屏显示 |
+## 启动参数与布局
 
-NativeMetal 主机测试中， `test_iosurface_active_ro_then_rw_shadow_fallback` 在 `05b23e9` 与 `3ecd503` 均触发 `yShadow` 断言。PM4 单测通过，额外解码比对需要 `cffdump`。
+- 最终 `boot_args` 不含旧项目的 `log-ui-policy=1`，保留 `marble-display-flip=1`、`sheng-vsync-fixed=1`、`msgbuf=1048576` 以及 UFS/GPU/UI 所需参数（完整字符串见 `docs/build-manifest.json`）。
+- 当前 active slot 为 `b`；`boot_a` 未改；`unixnu` 容量 150,325,932,032 B；Data offset `12885929984`。
+- fix2 安装：`install_ios18_ufs.py update --serial b8b252c5`，`boot_image_sha256=40f8830a…`、`kernel_window_sha256=eb421eb6…`、`boot_slot=b`、`slot_marked_successful=true`；`boot_b` 配置沿用同一套清洁启动参数。
+- 历史修复：`RootUsb.c` UEFI 镜像 64B `dc cvac` cache flush；`RootUsbCore.S` 4 KiB 对齐；`GunyahWatchdog.h` PSCI X3=0；`prepare_ios18_wallpaper.py` 补齐 wallpaper/event-timing addon；`build_ios18_native_metal.py` 强制生成 `addons/NativeAdrenoMetal.publish`。
+
+## 当前已知问题
+
+1. **`cameracaptured` 崩溃循环**：`MarbleUI: cameracaptured[...] exit namespace=0 code=100 pc=1e146c10c` 每约 7–10 秒一次。`metal_rows` 显示 `backboardd#0: MTLBinaryArchive is unsupported` 与 `cameracaptur#0/2/3: precompiled Apple pipeline library unsupported` 均为非致命回退；致命项为 `cameracaptur#1: newRenderPSO -> nil (unsupported color[0] mtlFmt=540 vs=colorCubeVertex fs=color...)`。静态定位：540（RGB8_420_2P）/543（RGB10_420_2P）是 2-plane 420 颜色目标，`nm_v2_map_mtl_pixel_format` 返回 `NM_FMT_NONE`；Adreno RB 颜色目标路径只支持单平面格式，采样纹理路径（`newTextureWithDescriptor:iosurface:plane:` 的 YCbCr 420V/F swizzle）可支持但渲染目标不可直接映射。当前不影响 UI/显示/存储，相机流水线未验证。
+2. **`MercuryPosterExtension` 唤醒时崩溃循环（fix1 新观察，fix2 仍在）**：fix2 启动日志出现 5 次 `MercuryPosterExtension[...] exit namespace=2 code=b`（pc 约 `1053–105b` 区段，ASLR），伴随 `Sandbox: MercuryPosterExtension deny(1) iokit-open-user-client AGXDeviceUserClient` 并重新拉起；旧 `/tmp/clean_klog.txt` 为 0 次。锁屏渐变壁纸与主屏仍可正常渲染，需后续对照 9ab2d5a 合入后的权限/壁纸扩展路径定位。
+3. **唤醒后约 6 秒自动熄屏**：无交互时 `request_power_change ... powerstate 0` 约在最后触摸后 6 秒出现（日志 133.57 wake → 139.84 sleep；持续触摸时 412.42 wake 可保持到 802.97）；可通过 `root_ui.py manual-lock` 再唤醒。是否属于 `marble-sleep=1`/BackBoard 正常空闲自动锁屏尚未定论，继续对照 iOS 自动锁屏设置与 idle timer。
+4. **未验证外设**：Wi-Fi、蓝牙、音频、触觉、视频、相机等尚未逐项验证。
+5. **官方 NativeMetal 同步与两项 AIR 优化**：官方 `upstream/main 9ab2d5a`（PR #74/#75）已于 `c759a86` 合入；FOX A725 特有的 FD725 `SP_CS_BASE` startup-shader patch 保留在 `78bc9b7`（`prepare_submit_ib_segments_with_manifest` 校验）。fix2 通过本地 Mesa 兼容补丁 `records/persistent-ios18-20261217-native-metal-fix2-mesa.patch` 恢复 `nir_intrinsic_load/store_global_ir3`、补 `ir3_nir_cap_icache_loop_unroll` 与 `ir3_sched_set_tight_sy_cap`，并以 `NM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1` / `NM_AIR_MESA_HAS_TIGHT_SY_CAP=1` 重编 NativeMetal；官方定制 Mesa fork 尚未公开，当前 hook 为按接口/调用语义实现的本地版本。剩余优化：对照官方后续提交；若可获取官方 Mesa pin 则替换本地实现并重跑 AIR→NIR 回归；清理 `RUSTFLAGS=-D warnings` 基线警告；补齐 `cffdump` 与主机 Metal shader 编译器后跑全部官方主机测试；`MercuryPosterExtension`、`cameracaptured` 540 2-plane 与自动熄屏继续定位。详见 `records/persistent-ios18-20261217-native-metal-fix2.json` 的 `comparison`。
+
+## 复现入口
+
+- 打包：`scripts/pack_ios18_ufs.py`（16 GiB DarwinBoot 窗口已固定；当前输出 `persistent/` 对应非 temporary 持久化布局）。
+- 设备安装：`scripts/install_ios18_ufs.py`；当前最终 KernelSeed/root_manifest 通过 recovery1 ADB 写入并读回校验。
+- 实时状态：`source /Volumes/Untitled/marble/FOX/env.sh` 后用 `PYTHONPATH=scripts` 调 `root_ui.py` / `observe_ios18_boot.py`；不要使用在当前 kernel phase 会因无 staged data 报错的 `root_control.py logs`。

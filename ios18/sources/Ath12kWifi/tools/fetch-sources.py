@@ -18,6 +18,18 @@ def git(directory, *arguments):
 
 def resolve(name, source, check_only):
     directory = ROOT / "deps" / name
+    offline = directory / ".unixnu-offline-source.json"
+    if offline.is_file():
+        identity = json.loads(offline.read_text())
+        if identity.get("revision") != source["commit"]:
+            raise SystemExit(f"{name}: offline source expects {source['commit']}, found {identity.get('revision')}")
+        revision = identity["revision"]
+        missing = [path for path in source["required"] if not (directory / path).is_file()]
+        if missing:
+            raise SystemExit(f"{name}: missing offline source paths: {', '.join(missing)}")
+        hashes = {path: hashlib.sha256((directory / path).read_bytes()).hexdigest()
+                  for path in source["required"]}
+        return {"revision": revision, "files_sha256": hashes}
     if not directory.exists():
         if check_only:
             raise SystemExit(f"missing source: {directory}")

@@ -27,6 +27,7 @@ OS_ROOT = Path(os.environ.get('MARBLE_OS', '/Volumes/CrystalUpdate22H384.N841OS'
 IMAGE = CONFIG['image']
 REPORT = 'temporary-boot.json'
 LINKS = ('current', 'latest', 'last-boot')
+PERSISTENT = CONFIG.get('layout') == 'persistent-ufs'
 
 
 def select(name):
@@ -48,6 +49,16 @@ def point(key, target):
 
 def status():
     print(CONFIG['device'], CONFIG['system'])
+    if PERSISTENT:
+        current = WORKSPACE / CONFIG['current']
+        image = CONFIG.get('persistent_image', IMAGE)
+        print('current persistent-ufs', image)
+        print('镜像', (current / image).relative_to(WORKSPACE))
+        print('内核', (current / CONFIG['kernel']).relative_to(WORKSPACE))
+        if (WORKSPACE / CONFIG['persistent']).is_file():
+            print('清单', CONFIG['persistent'])
+        print('进度', (DEVICE / CONFIG['notes']).relative_to(WORKSPACE))
+        return
     slots = {}
     for key in LINKS:
         link = ROOT / key
@@ -255,6 +266,8 @@ def main():
     args = parser.parse_args()
     if args.action in (None, 'status'):
         return status()
+    if PERSISTENT:
+        raise SystemExit('当前工作区为 persistent-ufs 布局：./marble 仅提供 status；构建/打包/安装见 docs/IOS18-PORT.md 与 scripts/pack_ios18_ufs.py、scripts/install_ios18_ufs.py')
     lock = Path(tempfile.gettempdir()) / 'marble-rootstage-observer.lock'
     with lock.open('a') as stream:
         fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -114,6 +114,9 @@ def prepare(out, upstream, stack, profile):
         board_patches / 'webkit-gpu-page-size.patch',
         board_patches / 'marble-storage-capacity.patch',
         common / 'xnu-12377/zzx-pmap-batch-flush-non-cacheable.patch',
+        board_patches / 'marble-16g-memory.patch',
+        board_patches / 'marble-16g-zone-map.patch',
+        board_patches / 'marble-16g-kmem-hole.patch',
     ]
     for patch in patches:
         apply_patch(work, patch)
@@ -235,7 +238,8 @@ def fetch(out, upstream, profile):
     sys.path.insert(0, str(upstream / 'scripts'))
     from unixnu.ipsw import Ipsw, kernelcache
     ctx = SimpleNamespace(board=profile, out_root=out)
-    source = Ipsw(ctx, spec=profile['ipsw']['url'])
+    local = out / 'ipsw' / profile['ipsw']['build'] / 'iPhone11,8_18.7.11_22H384_Restore.ipsw'
+    source = Ipsw(ctx, spec=str(local) if local.is_file() else profile['ipsw']['url'])
     for component in profile['ipsw']['fetch']:
         source.extract(component)
     cache = kernelcache(ctx, source)
@@ -597,12 +601,15 @@ def boot_image(out, upstream, stack, profile, unique_chip_id):
     shutil.copyfile(addon, payloads / 'kernel.macho.gpuaddon')
     board = tomllib.loads((DEVICE / 'board.toml').read_text())
     adt = payloads / 'kernel.macho.adt'
-    subprocess.run([sys.executable, DEVICE / 'scripts/make-marble-adt.py', '--output', adt,
-                    '--dram-size', board['payload']['dram_size'],
-                    '--owned-memory-size', profile['payload']['owned_memory_size'],
-                    '--root-match-volume-uuid', profile['payload']['root_volume_uuid'],
-                    '--cpu-regs', '0', '--unique-chip-id', unique_chip_id,
-                    '--chip-id', f"{profile['ipsw']['chip_id']:x}", '--iphone-identity', '--trust-cache', '--gpu-addon'], check=True)
+    adt_args = [sys.executable, DEVICE / 'scripts/make-marble-adt.py', '--output', adt,
+                '--dram-size', board['payload']['dram_size'],
+                '--owned-memory-size', profile['payload']['owned_memory_size'],
+                '--root-match-volume-uuid', profile['payload']['root_volume_uuid'],
+                '--cpu-regs', '0', '--unique-chip-id', unique_chip_id,
+                '--chip-id', f"{profile['ipsw']['chip_id']:x}", '--iphone-identity', '--trust-cache', '--gpu-addon']
+    if profile['payload'].get('owned_memory_excluded_ranges'):
+        adt_args += ['--owned-memory-excluded-ranges', str(profile['payload']['owned_memory_excluded_ranges'])]
+    subprocess.run(adt_args, check=True)
     tree, end = read_adt(adt.read_bytes())
     tree[0]['model'], tree[0]['target-type'] = apple[0]['model'], apple[0]['target-type']
     original_product = next(node[0] for node in apple[1] if node[0].get('name') == b'product\0')

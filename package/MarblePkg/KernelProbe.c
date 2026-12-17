@@ -5,6 +5,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Protocol/RootStage.h>
+#include "MarbleKernelWindow.h"
 
 EFI_STATUS EFIAPI MarbleBootstrapEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable);
 
@@ -21,10 +22,10 @@ RunProbe(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable, BOOLEAN SelfTest
   EFI_GUID Guid = ROOT_STAGE_GUID;
   Stage.Magic = ROOT_STAGE_MAGIC;
   Stage.Version = ROOT_STAGE_VERSION;
-  Stage.KernelBytes = 0x80000000ULL;
-  Stage.KernelBase = (UINTN)AllocateAlignedPages(
-      EFI_SIZE_TO_PAGES(Stage.KernelBytes + 0x200000), 0x200000);
-  if (!Stage.KernelBase) return EFI_OUT_OF_RESOURCES;
+  Stage.KernelBytes = MARBLE_KERNEL_WINDOW_BYTES;
+  if (!MarbleKernelWindowAllocate(Stage.KernelBytes, MARBLE_KERNEL_HEAD_BYTES,
+                                  (EFI_PHYSICAL_ADDRESS *)&Stage.KernelBase))
+    return EFI_OUT_OF_RESOURCES;
   Stage.WaitForHost = (UINTN)&KernelReturned;
   Stage.ReturnTest = SelfTest;
   EFI_STATUS Status = gBS->InstallConfigurationTable(&Guid, &Stage);

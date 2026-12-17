@@ -1,0 +1,126 @@
+{
+  "schema": "fox-marble-ios18/verification-record/v1",
+  "date": "2026-12-17",
+  "time_zone": "Asia/Shanghai",
+  "kind": "device-verified",
+  "status": "persistent-ufs-clean-boot-ui-pass",
+  "summary": "原生 firmware resident USB 持久化项目：干净最终镜像刷入 boot_b 并同步 unixnu KernelSeed/root_manifest；真机正常启动到 iOS 18.7.11 锁屏/主屏/设置/关于；显示 1473 transfers / 0 rejections；原生 Metal 插件 opens=118 calls=7461；内核 _mem_size=0x400000000（16 GiB）；Data 128 GiB（About 显示 137 GB）。残留 cameracaptured 因 540 2-plane 渲染目标每约 10 秒退出一次，不影响 UI。",
+  "device": {
+    "codename": "marble",
+    "model": "Redmi Note 12 Turbo / POCO F5",
+    "soc": "SM7475-AB V53",
+    "ram": "16 GiB",
+    "arch": "arm64e",
+    "serial": "b8b252c5",
+    "os": "iOS 18.7.11 22H384"
+  },
+  "variant": "firmware-resident-usb-persistent",
+  "boot": {
+    "slot": "b",
+    "boot_a_unchanged": true,
+    "image_path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/marble_persistent_boot.img",
+    "image_bytes": 48058368,
+    "image_sha256": "f95f99e41ba0bb659ee604b0283ffd8e094a492cb02e46d485895560ecdcfaae",
+    "kernel_sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+    "kernel_xnu_version": "11417.140.69",
+    "kernel_xnu_revision": "43a90889846e00bfb5cf1d255cdc0a701a1e05a4",
+    "kernel_darwin_version": "24.6.0",
+    "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 qbt=1 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 marble-haptics=2 rootstage-runtime-usb=3 marble-native-services=0 cpus=7 smp=1 marble-skip-setup=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1 enable-acsleep=1",
+    "log_ui_policy": false
+  },
+  "ufs_sync": {
+    "unixnu_kernel_seed_offset": 11828985856,
+    "kernel_seed_sha256": "93e101123d10027ed2d7772e41add4a710a356f0d3b079e4d426e165b1ee537e",
+    "kernel_seed_blocks": 17885,
+    "root_manifest_sha256": "db12319f2d9f59b84e21b164d28719dfed0ae1fa5676341b7d2439b14061c1cc",
+    "readback_verified": {
+      "unixnu_kernel_seed": true,
+      "unixnu_root_manifest_block0": true,
+      "boot_b_image": true
+    },
+    "method": "recovery1 ADB root shell + dd conv=notrunc,fsync; sha256sum readback",
+    "backup": "persistent/install-backup/installation.json (previous boot image hash preserved as previous_boot_image_sha256)"
+  },
+  "storage": {
+    "data_logical_bytes": 137438953472,
+    "data_logical_gib": 128,
+    "data_offset": 12885929984,
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55",
+    "unixnu_bytes": 150325932032,
+    "android_userdata_first_block": 3107328,
+    "android_userdata_new_last_block": 25179647,
+    "android_userdata_new_bytes": 90408360960,
+    "about_capacity": "137 GB",
+    "about_available": "136.41 GB"
+  },
+  "memory": {
+    "mem_size": 17179869184,
+    "mem_size_hex": "0x400000000",
+    "mem_size_gib": 16,
+    "max_mem": 14763933696,
+    "max_mem_hex": "0x36fffc000",
+    "max_mem_gib": 13.75,
+    "page_size": 4096,
+    "evidence": "RootStage retained kernel symbols _mem_size/_max_mem/_max_mem_actual after clean final boot; DarwinBoot screen Kernel RAM 0x400000000 bytes"
+  },
+  "runtime": {
+    "clean_boot_log_markers": [
+      "MarbleMetal: addon files=621 written=0 reused=621 failed=0 mount=5/0",
+      "MarbleGPU: Adreno 725 Metal accelerator published chip=7030002",
+      "native Metal initialization result=0",
+      "MarbleDisplay: transfer 1 status 0 bytes 10368000"
+    ],
+    "display": {
+      "transfers": 1473,
+      "frames": 4,
+      "retirements": 1473,
+      "rejections": 0,
+      "validation": 0
+    },
+    "metal": {
+      "opens": 118,
+      "calls": 7461
+    },
+    "screenshots": {
+      "home": {
+        "path": "records/persistent-ios18-20261217-home.png",
+        "sha256": "1a16684b538d879fb04a81dbf2606a60a00ca37722c9a966f898f4807e9bfc86"
+      },
+      "about": {
+        "path": "records/persistent-ios18-20261217-about.png",
+        "sha256": "c59d94a270b0afd366d579e93ab6f6878928cfb3556d7cb82eae180c6baebfb9"
+      },
+      "about_shows": "iOS 18.7.11 / iPhone 15 Pro Max / Capacity 137 GB / Available 136.41 GB"
+    }
+  },
+  "known_issues": [
+    {
+      "component": "cameracaptured",
+      "status": "crash-loop",
+      "detail": "MarbleUI exit namespace=0 code=100 (0x100), pc=1e146c10c, approx every 7-10s; metal_rows: backboardd#0 driver error -5 MTLBinaryArchive is unsupported (nonfatal fallback); cameracaptur#0/2/3 precompiled Apple pipeline library unsupported (nonfatal fallback); cameracaptur#1 newRenderPSO -> nil (unsupported color[0] mtlFmt=540 vs=colorCubeVertex fs=color...)",
+      "root_cause_static": "MTLPixelFormat 540 (RGB8_420_2P) is a 2-plane 420 color target; nm_v2_map_mtl_pixel_format(540/543) returns NM_FMT_NONE; sysmem_3d map_color_format only accepts single-plane hardware formats and cannot render to Adreno 2-plane YUV target directly. Texture sampling path (newTextureWithDescriptor:iosurface:plane:) supports YCbCr 420V/F via swizzle, but RB color attachment path does not.",
+      "impact": "UI/display/storage unaffected; camera capture pipeline not verified."
+    }
+  ],
+  "comparison": {
+    "fox_old_temporary_records": [
+      "records/safari-display-2026-11-10.json, records/ios18_gpu_image_limits_2026-11-06.json, records/native_metal_seed.json, records/archive/current-2026-11-11.json 显示旧临时启动项目使用同一 XNU 11417.140.69；旧记录已有 publish:true 与 cameracaptured 缺失选择器退出消除经验，新项目已恢复 addons/NativeAdrenoMetal.publish，UI/Metal 路径对齐。",
+      "旧记录 owner trust module clients=[\"*\"] vs 新项目 72B owner.trustcache（2 条目 flags=2）并启用 engineering trust caches；新项目持久化链路通过。",
+      "旧工作记录 boot args 含 sheng-metal-flow=1、sheng-dpu-scanout=2、marble-display-mmio=1、sheng-gpu-timeline=1、sheng-diag=1、sheng-smp=1、appsync=1、owner-dataprotect=1、early_console=1、-v、sheng-no-lc=1、marble-wifi 等；当前干净持久化 boot args 未启用这些项（其中 sheng-diag/sheng-gpu-timeline/early_console/-v 属诊断，当前为清洁启动主动省略）。"
+    ],
+    "official_latest": [
+      "官方 NativeMetal origin/main e6fc480（PR #69/#70）比当前 FOX A725 分支 HEAD 4462109 多出：sandbox-compatible shader caches + parallel MTLCompiler worker pool、AIR bitcode v1 VALUE_SYMTAB 与 AIR 2.0 3-arg sample tail、separate depth/stencil render pass attachments、r6/r7 ro_cache/domain_cache/selective desc zeroing、WB-IS coherence for non-compositor surfaces 等优化；这些尚未合入本机分支，不建议未经验证直接合并。",
+      "官方 UniXNU 本地快照 8542980d（2026-11-19）没有 marble persistent 记录；本项目新增的持久化路径、128 GiB Data、16 GiB 窗口与 publish marker 属于本地适配，需要继续以官方接口边界为准核对。"
+    ],
+    "optimization_candidates": [
+      "评估 sheng-metal-flow=1 是否可降低 Metal 提交路径延迟/启用 lowering thread + commit submission；需单独 A/B 验证 UI 帧率/稳定性，默认先保持现状。",
+      "评估 sheng-dpu-scanout=2（DPU 直接扫描）替代当前 legacy flip 拷贝路径的可行性；需核对当前 MarbleDisplay 与 Adreno 共享 surface 的格式/同步，暂不启用。",
+      "评估 sheng-gpu-timeline=1 / sheng-diag=1 仅用于诊断轮次，不作为日常启动参数；现有 msgbuf=1048576 足够保留最后日志。",
+      "评估合入官方 NativeMetal PR #69/#70 的并行 MTLCompiler / shader cache 与 r6/r7 缓存优化，在 FOX A725 分支做 rebase + 真机回归。",
+      "确认唤醒后约 5-6 秒自动熄屏是否 iOS 自动锁屏正常行为；若为电源状态机异常，再对照 marble-sleep=1 / BackBoard idle timer 调整。",
+      "cameracaptured 540 2-plane 渲染目标若要修复，需要设计 YCbCr 420 阴影渲染 + 转换回写或禁用不可用相机服务；当前不伪报支持。"
+    ]
+  },
+  "artifacts_manifest": "docs/build-manifest.json",
+  "verification_index": "docs/verification-index.md"
+}

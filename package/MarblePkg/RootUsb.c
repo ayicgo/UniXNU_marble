@@ -12,6 +12,7 @@
 #include <Protocol/SimpleTextInEx.h>
 #include "../MarblePac.h"
 #include "GunyahWatchdog.h"
+#include "MarbleKernelWindow.h"
 #include "MarbleCpuOwnership.h"
 #include "../MarbleUsbHealth.h"
 #include "../MarbleScanoutWire.h"
@@ -549,6 +550,7 @@ EFI_STATUS MarbleRootUsbContinue(VOID);
 
 STATIC VOID UsbServiceLoop(VOID)
 {
+  __atomic_store_n(&mServiceContext[13],4,__ATOMIC_RELEASE);
   // ARM generic timer event stream wakes WFE without an interrupt handler.
   // The stream also services display requests between USB polls.
   UINT64 Frequency, Control;
@@ -557,19 +559,24 @@ STATIC VOID UsbServiceLoop(VOID)
   while (Divider<15 && (Frequency>>(Divider+1))>1000) ++Divider;
   Control=(Control&~0xf8ULL)|(Divider<<4)|4;
   __asm__ volatile("msr cntkctl_el1, %0\n\tisb" :: "r"(Control) : "memory");
+  __atomic_store_n(&mServiceContext[13],5,__ATOMIC_RELEASE);
   UINT64 Sre;
   __asm__ volatile("mrs %0, icc_sre_el1" : "=r"(Sre));
+  __atomic_store_n(&mServiceContext[13],6,__ATOMIC_RELEASE);
   if (!(Sre & 1)) {
     __asm__ volatile("msr icc_sre_el1, %0\n\tisb" :: "r"(Sre | 1) : "memory");
     __asm__ volatile("mrs %0, icc_sre_el1" : "=r"(Sre));
   }
+  __atomic_store_n(&mServiceContext[13],7,__ATOMIC_RELEASE);
   mUsbDoorbellOnline=(Sre & 1)!=0;
   if (mUsbDoorbellOnline) {
     mStage->UsbHost.Reserved[MARBLE_USB_HOST_DOORBELL]=MARBLE_USB_DOORBELL_TAG;
     __asm__ volatile("dc cvac, %0\n\tdsb sy" :: "r"((UINTN)&mStage->UsbHost) : "memory");
   }
+  __atomic_store_n(&mServiceContext[13],8,__ATOMIC_RELEASE);
   __atomic_store_n(&mServiceReady,1,__ATOMIC_RELEASE);
   __asm__ volatile("sev" ::: "memory");
+  __atomic_store_n(&mServiceContext[13],9,__ATOMIC_RELEASE);
   for (;;) MarbleRootUsbContinue();
 }
 
@@ -646,6 +653,25 @@ STATIC EFI_STATUS UsbServiceEnter(VOID)
     for (UINTN Offset=0;Offset<sizeof(mServiceContext);Offset+=64)
       __asm__ volatile("dc cvac, %0" :: "r"((UINTN)mServiceContext+Offset) : "memory");
     __asm__ volatile("dsb sy" ::: "memory");
+    // Secondary CPU starts with MMU and caches off; UEFI loaded image code may
+    // still be dirty in the boot CPU cache, so clean the image to PoC first.
+    UINTN Probe=(UINTN)&MarbleRootUsbCore, ImageBase=0;
+    UINT32 ImageSize=0;
+    for (UINTN Page=Probe & ~0xFFFULL;;Page-=0x1000) {
+      if (*(UINT16 *)Page==0x5a4d) {
+        UINT32 Off=*(UINT32 *)(Page+0x3c);
+        if (Off<0x1000 && *(UINT32 *)(Page+Off)==0x00004550) {
+          UINT32 Size=*(UINT32 *)(Page+Off+80);
+          if (Size>0x1000 && Size<0x1000000) { ImageBase=Page; ImageSize=Size; break; }
+        }
+      }
+      if (Page<0x10000 || Page<(Probe & ~0xFFFULL)-0x80000) break;
+    }
+    if (!ImageBase) { ImageBase=(Probe-0x10000)&~0xFFFULL; ImageSize=0x80000; }
+    for (UINTN Line=ImageBase;Line<ImageBase+ImageSize;Line+=64)
+      __asm__ volatile("dc cvac, %0" :: "r"(Line) : "memory");
+    __asm__ volatile("dsb sy\n\tisb" ::: "memory");
+    UINT64 AffinityBefore=MarbleWatchdogCall(0xc4000004,MARBLE_USB_AFFINITY,0,NULL);
     UINT64 Result=MarbleWatchdogCall(0xc4000003,MARBLE_USB_AFFINITY,(UINTN)&MarbleRootUsbCore,NULL);
     if (Result) {
       mServiceStarted=FALSE;
@@ -656,7 +682,17 @@ STATIC EFI_STATUS UsbServiceEnter(VOID)
     UINT64 Began=RootCounter(), Frequency;
     __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(Frequency));
     while (!__atomic_load_n(&mServiceReady,__ATOMIC_ACQUIRE)) {
-      if (RootCounter()-Began>Frequency) return EFI_TIMEOUT;
+      if (RootCounter()-Began>Frequency) {
+        __asm__ volatile("dc civac, %0\n\tdsb sy" :: "r"((UINTN)&mServiceContext[13]) : "memory");
+        UINT64 AffinityAfter=MarbleWatchdogCall(0xc4000004,MARBLE_USB_AFFINITY,0,NULL);
+        Print(L"Marble USB stage: %x context: %lx/%lx aff: %ld->%ld entry: %p stack: %p\r\n",
+              (UINT32)mServiceContext[13],mServiceContext[14],mServiceContext[15],
+              (INT64)AffinityBefore,(INT64)AffinityAfter,(VOID *)(UINTN)&MarbleRootUsbCore,mServiceStack);
+        mServiceStarted=FALSE;
+        __atomic_store_n(&mKernelRunning,0,__ATOMIC_RELEASE);
+        ResumeFirmwareButtons();
+        return EFI_TIMEOUT;
+      }
       __asm__ volatile("yield");
     }
   }
@@ -727,10 +763,11 @@ STATIC EFI_STATUS InitializeUsb(VOID)
   mStage->Magic = ROOT_STAGE_MAGIC;
   mStage->Version = ROOT_STAGE_VERSION;
   mStage->WaitForHost = (UINTN)&MarbleRootUsb;
-  mStage->KernelBytes = 0x200000000ULL;
-  // DarwinBoot preserves the kernel virtual base's offset within a 2 MiB block.
-  mStage->KernelBase = (UINTN)AllocateAlignedPages(EFI_SIZE_TO_PAGES(mStage->KernelBytes+KERNEL_ALIGNMENT_SLACK),0x200000);
-  if (!mStage->KernelBase) return EFI_OUT_OF_RESOURCES;
+  mStage->KernelBytes = MARBLE_KERNEL_WINDOW_BYTES;
+  // Only the head behind the image is contiguous; DarwinBoot retires the
+  // gaps and firmware reservations inside the 16 GiB span.
+  if (!MarbleKernelWindowAllocate(mStage->KernelBytes,MARBLE_KERNEL_HEAD_BYTES,(EFI_PHYSICAL_ADDRESS *)&mStage->KernelBase))
+    return EFI_OUT_OF_RESOURCES;
   Print(L"Kernel RAM: 0x%lx bytes\r\n",mStage->KernelBytes);
   Print(L"Kernel base: %p\r\n",(VOID *)(UINTN)mStage->KernelBase);
   Status = gBS->InstallConfigurationTable(&TableGuid,mStage);

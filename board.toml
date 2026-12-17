@@ -40,11 +40,12 @@
 "title" = "UniXNU"
 "dram_size" = "0x400000000"
 "panic_screen" = true
-"kernel_args" = ["-v", "serial=0", "keepsyms=1", "debug=0x14e", "msgbuf=1048576"]
+"kernel_args" = ["-v", "serial=0", "keepsyms=1", "debug=0x14e", "msgbuf=1048576", "use_contiguous_hint=0"]
 
 ["payload"."adt"]
 "chip_id" = "8020"
-"owned_memory_size" = "0x200000000"
+"owned_memory_size" = "0x400000000"
+"owned_memory_excluded_ranges" = 4096
 "unique_chip_id" = "required"
 "root_match_volume_uuid" = "D38FFE6A-C933-4C2C-BDE0-CCCDC3889156"
 

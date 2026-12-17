@@ -6,6 +6,8 @@
  *    Rob Clark <robclark@freedesktop.org>
  */
 
+#include <stdlib.h>
+
 #include "util/u_debug.h"
 #include "util/u_dynarray.h"
 #include "util/u_math.h"
@@ -2222,4 +2224,95 @@ ir3_nir_is_preamble_speculatable(nir_shader *s)
    }
 
    return true;
+}
+
+/* NativeMetal A7xx icache helper: when NM_AIR_ICACHE_UNROLL_CAP is set,
+ * prevent unrolling of loop bodies that exceed the requested body-size cap
+ * once the shader is large enough to be icache-bound.  The default
+ * (cap == 0 or unset) is a no-op, matching upstream NativeMetal's cache tag.
+ */
+static unsigned
+ir3_count_cf_instrs(struct exec_list *list)
+{
+   unsigned count = 0;
+
+   foreach_list_typed(nir_cf_node, node, node, list) {
+      switch (node->type) {
+      case nir_cf_node_block:
+         nir_foreach_instr (instr, nir_cf_node_as_block(node)) {
+            (void)instr;
+            count++;
+         }
+         break;
+      case nir_cf_node_if: {
+         nir_if *nif = nir_cf_node_as_if(node);
+         count += ir3_count_cf_instrs(&nif->then_list);
+         count += ir3_count_cf_instrs(&nif->else_list);
+         break;
+      }
+      case nir_cf_node_loop: {
+         nir_loop *loop = nir_cf_node_as_loop(node);
+         count += ir3_count_cf_instrs(&loop->body);
+         break;
+      }
+      default:
+         break;
+      }
+   }
+
+   return count;
+}
+
+static void
+ir3_cap_cf_loops(struct exec_list *list, unsigned cap)
+{
+   foreach_list_typed(nir_cf_node, node, node, list) {
+      switch (node->type) {
+      case nir_cf_node_if: {
+         nir_if *nif = nir_cf_node_as_if(node);
+         ir3_cap_cf_loops(&nif->then_list, cap);
+         ir3_cap_cf_loops(&nif->else_list, cap);
+         break;
+      }
+      case nir_cf_node_loop: {
+         nir_loop *loop = nir_cf_node_as_loop(node);
+         if (loop->control != nir_loop_control_unroll &&
+             ir3_count_cf_instrs(&loop->body) > cap) {
+            loop->control = nir_loop_control_dont_unroll;
+         }
+         ir3_cap_cf_loops(&loop->body, cap);
+         break;
+      }
+      default:
+         break;
+      }
+   }
+}
+
+void
+ir3_nir_cap_icache_loop_unroll(nir_shader *nir)
+{
+   const char *cap_env = getenv("NM_AIR_ICACHE_UNROLL_CAP");
+   const int cap = cap_env ? atoi(cap_env) : 0;
+   if (cap <= 0)
+      return;
+
+   const char *min_env = getenv("NM_AIR_ICACHE_UNROLL_MIN_TOTAL");
+   const int min_total = min_env ? atoi(min_env) : 900;
+   unsigned total = 0;
+
+   nir_foreach_function_impl (impl, nir) {
+      nir_foreach_block (block, impl) {
+         nir_foreach_instr (instr, block) {
+            (void)instr;
+            total++;
+         }
+      }
+   }
+
+   if (total < (unsigned)min_total)
+      return;
+
+   nir_foreach_function_impl (impl, nir)
+      ir3_cap_cf_loops(&impl->body, (unsigned)cap);
 }

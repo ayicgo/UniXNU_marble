@@ -120,6 +120,8 @@ bool ir3_nir_lower_subgroups_filter(const nir_intrinsic_instr *intrin, const voi
 bool ir3_nir_lower_shuffle(nir_shader *nir, struct ir3_shader *shader);
 bool ir3_nir_opt_subgroups(nir_shader *nir, struct ir3_shader_variant *v);
 
+void ir3_nir_cap_icache_loop_unroll(nir_shader *nir);
+
 nir_def *ir3_get_shared_driver_ubo(nir_builder *b,
                                    const struct ir3_driver_ubo *ubo);
 nir_def *ir3_get_driver_ubo(nir_builder *b, struct ir3_driver_ubo *ubo);
@@ -177,6 +179,7 @@ is_intrinsic_store(nir_intrinsic_op op)
    case nir_intrinsic_store_ssbo:
    case nir_intrinsic_store_shared:
    case nir_intrinsic_store_global:
+   case nir_intrinsic_store_global_ir3:
       return true;
    default:
       return false;
@@ -193,6 +196,7 @@ is_intrinsic_load(nir_intrinsic_op op)
    case nir_intrinsic_load_ubo:
    case nir_intrinsic_load_shared:
    case nir_intrinsic_load_global:
+   case nir_intrinsic_load_global_ir3:
    case nir_intrinsic_load_const_ir3:
       return true;
    default:

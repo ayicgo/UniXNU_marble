@@ -24,7 +24,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'drivers/DarwinBoot/Test'))
+test_dir = ROOT / 'drivers/DarwinBoot/Test'
+if not test_dir.is_dir(): test_dir = ROOT.parent / 'sources/DarwinBoot/Test'
+sys.path.insert(0, str(test_dir))
 import packed_ramdisk
 
 GIB = 1024**3
@@ -96,7 +98,8 @@ def main():
     logical, extents = packed_ramdisk.regions(blob)
     if target <= logical:
         sys.exit(f'The seed already holds {logical // GIB} GiB; growing needs a larger size')
-    with tempfile.TemporaryDirectory(prefix='data-grow-', dir=str(ROOT / 'build')) as scratch:
+    scratch_root=Path(os.environ.get('MARBLE_SEED_SCRATCH', ROOT / 'build'));scratch_root.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='data-grow-', dir=str(scratch_root)) as scratch:
         raw = Path(scratch) / 'seed.raw'
         with raw.open('wb') as handle:
             handle.truncate(target)

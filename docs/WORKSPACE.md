@@ -1,5 +1,7 @@
 # 日常操作
 
+> 2026-12-17 起当前交付为 **persistent-ufs** 布局（`CURRENT.json` 的 `layout=persistent-ufs`，`current` 指向 `outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets`；fix1 与旧 `persistent/assets` 保留为上一基线）。此布局下 `./marble` 仅提供 `status` 查看当前真值；构建/打包/安装走 `docs/IOS18-PORT.md` 中的持久化流程，下面的 `build/boot/check/log` 临时包命令保留给旧临时基线与后续临时实验使用。
+
 在工作区根目录或设备仓执行。工作区入口是指向 `work/UniXNU-marble/marble` 的软链接。
 
 | 命令 | 结果 |

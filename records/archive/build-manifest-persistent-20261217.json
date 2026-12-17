@@ -1,0 +1,157 @@
+{
+  "schema": "fox-marble-ios18/build-manifest/v1",
+  "generated_at": "2026-12-17T01:56:00+08:00",
+  "status": "persistent-20261217：原生 firmware resident USB 持久化启动通过；干净最终镜像已同步 boot_b 与 unixnu（KernelSeed/root_manifest）并校验 SHA-256；真机进入锁屏/主屏/设置/关于，显示 1473 transfer 零拒绝，原生 Metal 插件调用持续增长；内核 _mem_size=0x400000000（16 GiB）；cameracaptured 因 RGB8_420_2P(540) 渲染目标暂不支持每约 10 秒退出一次，不影响 UI/显示/存储。",
+  "current": "persistent-20261217",
+  "mode": "persistent-ufs-firmware-resident-usb",
+  "device": {
+    "name": "marble",
+    "model": "Redmi Note 12 Turbo / POCO F5",
+    "soc": "SM7475-AB V53",
+    "arch": "arm64e",
+    "ram": "16 GiB",
+    "serial": "b8b252c5",
+    "os": "iOS 18.7.11 22H384",
+    "ui_identity": "iPhone16,2 / iPhone 15 Pro Max / D84 / generation 1602"
+  },
+  "environment": {
+    "workspace": "/Volumes/Untitled/marble/FOX",
+    "device_repo": "/Volumes/Untitled/marble/FOX/work/UniXNU-marble",
+    "outputs": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal",
+    "native_metal_repo": "/Volumes/Untitled/marble/FOX/work/upstream/NativeMetal",
+    "native_metal_head": "44621098d24abbe39cd4a54cf7e600dddc2c1a84"
+  },
+  "kernel": {
+    "xnu_version": "11417.140.69",
+    "xnu_revision": "43a90889846e00bfb5cf1d255cdc0a701a1e05a4",
+    "darwin_version": "24.6.0",
+    "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/kernel.macho",
+    "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+    "bytes": 60882944
+  },
+  "storage": {
+    "boot_slot": "b",
+    "boot_a_modified": false,
+    "data_logical_bytes": 137438953472,
+    "data_logical_gib": 128,
+    "data_offset": 12885929984,
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55",
+    "unixnu_bytes": 150325932032,
+    "unixnu_kernel_seed_offset": 11828985856,
+    "android_userdata_first_block": 3107328,
+    "android_userdata_new_last_block": 25179647,
+    "android_userdata_new_bytes": 90408360960,
+    "note": "Android 保留在 A 分区与缩容后的 userdata；iOS 放 boot_b，Data 128 GiB 位于 unixnu 内。"
+  },
+  "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 qbt=1 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 marble-haptics=2 rootstage-runtime-usb=3 marble-native-services=0 cpus=7 smp=1 marble-skip-setup=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1 enable-acsleep=1",
+  "artifacts": {
+    "persistent_boot_image": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/marble_persistent_boot.img",
+      "bytes": 48058368,
+      "sha256": "f95f99e41ba0bb659ee604b0283ffd8e094a492cb02e46d485895560ecdcfaae"
+    },
+    "kernel_seed": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/KernelSeed.bin",
+      "bytes": 73256960,
+      "sha256": "93e101123d10027ed2d7772e41add4a710a356f0d3b079e4d426e165b1ee537e",
+      "ufs_offset": 11828985856
+    },
+    "root_manifest": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/root_manifest.bin",
+      "bytes": 4096,
+      "sha256": "db12319f2d9f59b84e21b164d28719dfed0ae1fa5676341b7d2439b14061c1cc"
+    },
+    "merged_gpuaddon": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/merged.gpuaddon",
+      "bytes": 45946016,
+      "files": 621,
+      "sha256": "3d99b6ef25c496521aa132eab43ed133f02829f1da8f3f822e96a0682da19d81"
+    },
+    "firmware_bin": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/firmware.bin",
+      "bytes": 48043171,
+      "sha256": "0a862b9c3903ea3c4ecf4037d8f5a2d374d87b8c9823f6bcec260009081ef77f"
+    },
+    "persistent_boot_json": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/assets/persistent-boot.json",
+      "bytes": 3846,
+      "sha256": "db0722f400b3e1f7f79b3cb727f60ffe044deb3ae828849d72d6aab3d7b82390"
+    },
+    "gpu_addon": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/userspace/metal.gpuaddon",
+      "bytes": 39655952,
+      "entries": 115,
+      "sha256": "9ac8b6e21686809420d6dc6590cdb35d6c22c1a9201c79c474cc1627b94a07a8",
+      "note": "与 kernel/gpu/metal.gpuaddon 同一 inode；含 addons/NativeAdrenoMetal.publish。"
+    },
+    "userspace_json": {
+      "path": "outputs/UniXNU_marble/ios18-port/native-metal/userspace/userspace.json",
+      "bytes": 2455,
+      "sha256": "c53d8c988914127b6ffe9cdde5f6b7e51248ceca9bd95566aeec97d372cdabed",
+      "publish": true
+    },
+    "phone_ui_dylib_sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4",
+    "native_adreno_metal_sha256": "2b783b16d4cc08bb456baba8a56a8e61bdcd656cb3c96b0f25a58ffc08eb2b03",
+    "owner_trustcache_sha256": "93e10024643036420d30d996c21efdf823d3d5fd6a34d236d37ea6fd9d093b2d"
+  },
+  "verification": {
+    "clean_boot": true,
+    "ui_home": true,
+    "ui_settings": true,
+    "ui_about": true,
+    "about_capacity": "137 GB",
+    "about_available": "136.41 GB",
+    "about_ios_version": "18.7.11",
+    "memory": {
+      "mem_size": 17179869184,
+      "mem_size_hex": "0x400000000",
+      "mem_size_gib": 16,
+      "max_mem": 14763933696,
+      "max_mem_hex": "0x36fffc000",
+      "max_mem_gib": 13.75,
+      "page_size": 4096,
+      "source": "kernel symbols _mem_size/_max_mem/_max_mem_actual via RootStage retained kernel; DarwinBoot screen prints Kernel RAM 0x400000000 bytes"
+    },
+    "display": {
+      "transfers": 1473,
+      "frames": 4,
+      "retirements": 1473,
+      "rejections": 0,
+      "validation": 0,
+      "observed": "clean boot transfer 1 status 0 bytes 10368000; 干净启动后解锁主屏并进入设置/通用/关于后 transfers=1473 ret=1473 rej=0 val=0"
+    },
+    "metal": {
+      "opens": 118,
+      "calls": 7461,
+      "publish_marker": "addons/NativeAdrenoMetal.publish",
+      "addon_mount": "files=621 written=0 reused=621 failed=0 mount=5/0",
+      "init": "Adreno 725 Metal accelerator published chip=7030002; native Metal initialization result=0"
+    },
+    "evidence": {
+      "home_png": "work/UniXNU-marble/records/persistent-ios18-20261217-home.png",
+      "home_png_sha256": "1a16684b538d879fb04a81dbf2606a60a00ca37722c9a966f898f4807e9bfc86",
+      "about_png": "work/UniXNU-marble/records/persistent-ios18-20261217-about.png",
+      "about_png_sha256": "c59d94a270b0afd366d579e93ab6f6878928cfb3556d7cb82eae180c6baebfb9",
+      "install_record": "outputs/UniXNU_marble/ios18-port/native-metal/persistent/install-backup/installation.json"
+    }
+  },
+  "known_issues": [
+    {
+      "component": "cameracaptured",
+      "status": "crash-loop",
+      "detail": "每约 7-10 秒退出一次 namespace=0 code=100 (0x100), pc=1e146c10c；metal_rows 显示 newRenderPSO -> nil (unsupported color[0] mtlFmt=540 vs=colorCubeVertex fs=color...)；行 38/40/41 的 precompiled Apple pipeline library unsupported 为 MTLBinaryArchive 回退日志，非致命。",
+      "impact": "未影响 UI、显示、存储；相机功能未验证。"
+    }
+  ],
+  "open_items": [
+    "cameracaptured 的 RGB8_420_2P(540)/RGB10_420_2P(543) 2-plane 渲染目标支持需要独立设计（Adreno RB 仅支持单平面颜色目标，直接映射不可行）。",
+    "唤醒后约 5-6 秒自动 powerstate 0 熄屏的行为需对照 iOS 自动锁屏设置与 marble-sleep=1 进一步确认。",
+    "尚未系统验证 Wi-Fi/蓝牙/音频/触觉/视频/相机等非 UI 外设。",
+    "对比官方 NativeMetal origin/main（e6fc480）与 FOX 旧记录的优化项见 docs/verification-index.md，尚未合入。"
+  ],
+  "links": {
+    "status": "work/UniXNU-marble/docs/IOS18-PORT.md",
+    "verification_index": "work/UniXNU-marble/docs/verification-index.md",
+    "record": "work/UniXNU-marble/records/persistent-ios18-20261217.json"
+  }
+}

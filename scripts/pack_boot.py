@@ -46,6 +46,8 @@ if args.kernel:
     adt_command = [sys.executable, DEVICE / 'scripts/make-marble-adt.py',
                     '--output', payloads / 'kernel.macho.adt', '--dram-size', '0x400000000',
                     '--owned-memory-size', board['payload']['adt']['owned_memory_size'],
+                    *(['--owned-memory-excluded-ranges', str(board['payload']['adt']['owned_memory_excluded_ranges'])]
+                      if board['payload']['adt'].get('owned_memory_excluded_ranges') else []),
                     '--cpu-regs', board['payload']['adt']['cpu_regs'],
                     '--unique-chip-id', args.unique_chip_id, '--chip-id', '207', '--iphone-identity' if args.iphone_identity else '--ipad-identity'] + (['--phone-idiom'] if args.phone_idiom else [])
     if args.root_stage:

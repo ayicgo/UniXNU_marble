@@ -358,7 +358,7 @@ def main():
             args.kernel_arg.append('appsync=1')
         if args.skip_setup:
             args.kernel_arg.append('marble-skip-setup=1')
-        boot_args = merge_kernel_args(boot_args, ['sheng-aks-sls=3', 'marble-sleep=1', *args.kernel_arg,
+        boot_args = merge_kernel_args(boot_args, ['use_contiguous_hint=0','sheng-aks-sls=3', 'marble-sleep=1', *args.kernel_arg,
                                                       f'marble-ui-identity={identity["generation"]}',
                                                       f'marble-display-scale={args.display_scale}'])
         tokens = boot_args.split()
@@ -531,7 +531,8 @@ def main():
     product[0]['chrome-identifier'] = identity['chrome_identifier'].encode() + b'\0'
     product[0]['oled-display'] = struct.pack('<I', int(identity['oled_display']))
     product[0]['udid-version'] = struct.pack('<I', identity['udid_version'])
-    chosen[0]['darwinboot-memory-size'] = struct.pack('<Q', 0x200000000)
+    chosen[0]['darwinboot-memory-size'] = struct.pack('<Q', 0x400000000)
+    chosen[0]['darwinboot-memory-excluded'] = bytes(16 * 4096)
     memory = next(node for node in chosen[1] if node[0].get('name') == b'memory-map\0')
     memory[0]['RootDisks'] = bytes(16)
     memory[0]['GpuAddon'] = bytes(16)

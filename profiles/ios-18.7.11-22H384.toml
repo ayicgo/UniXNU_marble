@@ -43,9 +43,10 @@ prelink_commit = "9b950f2e104da77f494e8f2735c6f044f0e4db4d"
 prelink_patch = "patches/XnuPrelink/ios18-layout.patch"
 
 [payload]
-owned_memory_size = "0x200000000"
+owned_memory_size = "0x400000000"
+owned_memory_excluded_ranges = 4096
 root_volume_uuid = "D38FFE6A-C933-4C2C-BDE0-CCCDC3889156"
-kernel_args = ["-v", "serial=0", "keepsyms=1", "debug=0x14e", "msgbuf=1048576"]
+kernel_args = ["-v", "serial=0", "keepsyms=1", "debug=0x14e", "msgbuf=1048576", "use_contiguous_hint=0"]
 
 [ui_identity]
 product = "iPhone16,2"

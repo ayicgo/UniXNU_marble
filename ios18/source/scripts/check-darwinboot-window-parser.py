@@ -34,12 +34,12 @@ static UINT64 U64(const void *p){UINT64 v;memcpy(&v,p,8);return v;}
 '''
 code=prelude+s[start:end]+'\nint main(void){\n'
 checks=[]
-for value in [0,0xfffffff,0x10000000,0xe0000000,0x100000000,0x130000000,0x200000000,0x200200000,0x130001000,0xffffffffffffffff]:
+for value in [0,0xfffffff,0x10000000,0xe0000000,0x100000000,0x130000000,0x400000000,0x200200000,0x130001000,0xffffffffffffffff]:
  for variant in ['chosen','duplicate','misplaced']:
   props=[('darwinboot-memory-size',struct.pack('<Q',value))]
   if variant=='duplicate':props*=2
   tree=m.node('device-tree',props,[m.node('chosen')]) if variant=='misplaced' else m.node('device-tree',children=[m.node('chosen',props)])
-  yes=0x10000000<=value<=0x200000000 and value%0x200000==0 and variant=='chosen'
+  yes=0x10000000<=value<=0x400000000 and value%0x200000==0 and variant=='chosen'
   code+='{unsigned char b[]={'+','.join(str(v) for v in tree)+'};UINTN at=0,r=MAX_UINTN,t=MAX_UINTN;UINT64 w=0;BOOLEAN packed=FALSE;'
   code+=f'assert(AdtNode(b,sizeof(b),&at,0,3,&r,&t,&w,&packed)=={int(yes)});'
   if yes:code+=f'assert(w=={value}ULL && at==sizeof(b));'

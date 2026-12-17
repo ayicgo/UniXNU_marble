@@ -84,7 +84,7 @@ def run(cmd, **kwargs):
 
 def build_rust_ffi(out_dir: Path) -> Path:
     cargo_target = OUT_ROOT / 'cargo-target'
-    env = rust_env(env)
+    env = rust_env()
     env['RUSTC_BOOTSTRAP'] = '1'
     env['IPHONEOS_DEPLOYMENT_TARGET'] = '18.0'
     env['CARGO_TARGET_DIR'] = str(cargo_target)
@@ -135,6 +135,8 @@ def compile_cpp_objects(out_dir: Path, sdk: str) -> list[Path]:
     air_inc = [
         '-DHAVE_FUNC_ATTRIBUTE_PACKED=1',
         '-DNM_AIR_HAS_MESA=1',
+        '-DNM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1',
+        '-DNM_AIR_MESA_HAS_TIGHT_SY_CAP=1',
         '-DNDEBUG',
         f'-I{NM_REPO / "schema/include"}',
         f'-I{air_dir / "include"}',
@@ -381,12 +383,16 @@ def main():
     bundle_cdhash = sign_4k(bundle, 'org.blu-sharky.NativeAdrenoMetal')
 
     # Assemble NGPUADD2 addon (zero libvulkan_freedreno.dylib).
-    final_entries = list(kept_entries)
+    final_entries = [(name, mode, data) for name, mode, data in kept_entries
+                     if name != 'addons/NativeAdrenoMetal.publish']
     for path in sorted(bundle.rglob('*')):
         if path.is_file():
             rel = path.relative_to(bundle).as_posix()
             mode = 0o755 if path.name in ('NativeAdrenoMetal', 'MarblePhoneUI.dylib') else 0o644
             final_entries.append((prefix + rel, mode, path.read_bytes()))
+    # NativeAdrenoMetalV2.mm nm_check_publish_marker(): the plugin returns its native
+    # MTLDevice only when this marker sits beside the bundle in /System/Library/Extensions.
+    final_entries.append(('addons/NativeAdrenoMetal.publish', 0o644, b'1\n'))
 
     addon_out = out_dir / 'metal.gpuaddon'
     pack_addon(final_entries, addon_out)

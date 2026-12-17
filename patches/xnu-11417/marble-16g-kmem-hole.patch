@@ -1,0 +1,89 @@
+diff --git a/osfmk/vm/vm_kern.c b/osfmk/vm/vm_kern.c
+index 6f4b1e0..5f3dbdc 100755
+--- a/osfmk/vm/vm_kern.c
++++ b/osfmk/vm/vm_kern.c
+@@ -4009,19 +4009,67 @@ kmem_add_extra_claims(void)
+ 	kmem_claims[kmem_claim_count++] = kmem_spec_data;
+ }
+ 
++__startup_func
++static void
++kmem_find_largest_free_region(
++	vm_map_t         map,
++	vm_map_offset_t *startp,
++	vm_map_offset_t *endp)
++{
++	vm_map_entry_t  entry;
++	vm_map_offset_t prev;
++	vm_map_offset_t min_allowed = MAX(map->min_offset, VM_MAP_PAGE_SIZE(map));
++	vm_map_offset_t best_start = min_allowed;
++	vm_map_offset_t best_end = map->max_offset;
++	vm_map_size_t   best_size = 0;
++
++	vm_map_lock_read(map);
++	prev = map->min_offset;
++	for (entry = vm_map_first_entry(map);; entry = entry->vme_next) {
++		bool end = (entry == vm_map_to_entry(map));
++		vm_map_offset_t gap_end = end ? entry->vme_end : entry->vme_start;
++		vm_map_offset_t gap_start = MAX(prev, min_allowed);
++
++		if (gap_end > gap_start) {
++			vm_map_size_t free_sz = gap_end - gap_start;
++
++			if (free_sz > best_size) {
++				best_size = free_sz;
++				best_start = gap_start;
++				best_end = gap_end;
++			}
++		}
++		if (end) {
++			break;
++		}
++		prev = entry->vme_end;
++	}
++	vm_map_unlock_read(map);
++
++	if (best_size == 0) {
++		panic("kmem_find_largest_free_region: no free kernel_map VA");
++	}
++	*startp = best_start;
++	*endp = best_end;
++}
++
+ __startup_func
+ static void
+ kmem_scramble_ranges(void)
+ {
+ 	vm_map_offset_t va_alloc_head = 0;
++	vm_map_offset_t heap_start = 0;
++	vm_map_offset_t heap_end = 0;
+ 
+ 	/*
+-	 * Initiatize KMEM_RANGE_ID_NONE range to use the entire map so that
+-	 * the vm can find the requested ranges.
++	 * Restrict KMEM_RANGE_ID_NONE to the largest contiguous free hole of
++	 * kernel_map so kmem_fuzz_start() and all kmem_claims stay together in
++	 * the region sized by kmem_add_extra_claims() when !KTRR && !ARM_LARGE_MEMORY
++	 * leaves an early gap above LOW_GLOBAL_BASE_ADDRESS.
+ 	 */
+-	kmem_ranges[KMEM_RANGE_ID_NONE].min_address = MAX(kernel_map->min_offset,
+-	    VM_MAP_PAGE_SIZE(kernel_map));
+-	kmem_ranges[KMEM_RANGE_ID_NONE].max_address = kernel_map->max_offset;
++	kmem_find_largest_free_region(kernel_map, &heap_start, &heap_end);
++	kmem_ranges[KMEM_RANGE_ID_NONE].min_address = heap_start;
++	kmem_ranges[KMEM_RANGE_ID_NONE].max_address = heap_end;
+ 
+ 	/*
+ 	 * Allocating the g_kext_map prior to randomizing the remaining submaps as
+@@ -4141,6 +4189,11 @@ kmem_scramble_ranges(void)
+ 			panic("kmem_range_init: vm_map_find_space failing for claim %s",
+ 			    sp.kc_name);
+ 		}
++		if (entry->vme_start != sp.kc_range->min_address) {
++			panic("kmem_range_init: claim %s drifted from %p to %p",
++			    sp.kc_name, (void *)sp.kc_range->min_address,
++			    (void *)entry->vme_start);
++		}
+ 		vm_object_reference(kernel_object_default);
+ 		VME_OBJECT_SET(entry, kernel_object_default, false, 0);
+ 		VME_OFFSET_SET(entry, entry->vme_start);

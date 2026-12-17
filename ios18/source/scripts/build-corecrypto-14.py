@@ -20,6 +20,7 @@ from kernel_target import TRIPLE, check_object
 from xnu_symbols import kernel_names
 SOURCE = ROOT / 'refer/corecrypto-2023'
 REVISION = '11fba65b12d8830630e248dfa8344caf8b065f26'
+TREE = '28bd21a8cee656dfe58174fa549a7f522333c7d1'
 OUT = ROOT / 'build/corecrypto-2023'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--namespace', action='store_true', help='Isolate provider globals from XNU crypto wrappers')
@@ -31,7 +32,9 @@ def names(path, mode):
     return {line.strip() for line in text.splitlines() if line.startswith('_')}
 
 
-if subprocess.check_output(['git', '-C', SOURCE, 'rev-parse', 'HEAD'], text=True).strip() != REVISION:
+head = subprocess.check_output(['git', '-C', SOURCE, 'rev-parse', 'HEAD'], text=True).strip()
+tree = subprocess.check_output(['git', '-C', SOURCE, 'rev-parse', 'HEAD^{tree}'], text=True).strip()
+if head != REVISION and tree != TREE:
     raise SystemExit('Unexpected corecrypto source revision')
 if subprocess.check_output(['git', '-C', SOURCE, 'status', '--porcelain'], text=True):
     raise SystemExit('The crypto reference must stay immutable')

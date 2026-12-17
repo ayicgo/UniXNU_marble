@@ -16,7 +16,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'drivers/DarwinBoot/Test'))
+test_dir = ROOT / 'drivers/DarwinBoot/Test'
+if not test_dir.is_dir(): test_dir = ROOT.parent / 'sources/DarwinBoot/Test'
+sys.path.insert(0, str(test_dir))
 import packed_ramdisk
 
 

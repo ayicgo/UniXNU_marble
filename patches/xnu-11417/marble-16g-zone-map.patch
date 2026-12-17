@@ -1,0 +1,11 @@
+--- a/osfmk/kern/zalloc.c
++++ b/osfmk/kern/zalloc.c
+@@ -166,7 +166,7 @@
+ #define ZONE_MAP_VA_SIZE        (128ULL << 30)
+ #else
+ #define ZONE_MAP_MAX            (8ULL << 30)
+-#define ZONE_MAP_VA_SIZE        (24ULL << 30)
++#define ZONE_MAP_VA_SIZE        (8ULL << 30) /* marble iOS 26: VA_SIZE = official ZONE_MAP_MAX; non-CTRR 16 GiB pmap layout leaves ~32 GiB kernel_map */
+ #endif
+ 
+ __enum_closed_decl(zm_len_t, uint16_t, {

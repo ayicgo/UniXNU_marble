@@ -1717,7 +1717,7 @@ index 449dba7..eb673e2 100644
 +/* Native 4 KiB: two roots plus up to nine L2 pages per 8 GiB mapping.
 + * The physical and virtual bases may each straddle an extra 1 GiB region.
 + */
-+#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 20)
++#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 64)
  #else /* defined(ARM_LARGE_MEMORY) */
  #define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 8)
  #endif /* defined(ARM_LARGE_MEMORY) */

@@ -12,6 +12,15 @@
 #include "ir3.h"
 #include "ir3_compiler.h"
 
+/* NativeMetal A7xx occupancy helper: 0 restores Mesa default (8). */
+static int tight_sy_cap = 0;
+
+void
+ir3_sched_set_tight_sy_cap(int cap)
+{
+   tight_sy_cap = cap;
+}
+
 #if MESA_DEBUG
 #define SCHED_DEBUG (ir3_shader_debug & IR3_DBG_SCHEDMSGS)
 #else
@@ -670,10 +679,11 @@ should_defer(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
     * and prevents unacceptably large increases in register pressure from too
     * many outstanding texture instructions.
     */
-   if (ctx->sy_index - ctx->first_outstanding_sy_index >= 8 && is_sy_producer(instr))
+   const int sy_cap = tight_sy_cap > 0 ? tight_sy_cap : 8;
+   if (ctx->sy_index - ctx->first_outstanding_sy_index >= sy_cap && is_sy_producer(instr))
       return true;
 
-   if (ctx->ss_index - ctx->first_outstanding_ss_index >= 8 && is_ss_producer(instr))
+   if (ctx->ss_index - ctx->first_outstanding_ss_index >= sy_cap && is_ss_producer(instr))
       return true;
 
    return false;

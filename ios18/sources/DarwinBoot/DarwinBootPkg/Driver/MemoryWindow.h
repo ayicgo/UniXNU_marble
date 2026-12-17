@@ -231,7 +231,7 @@ DarwinWindowExclusions (
 // nothing of the firmware uses it, while loader and boot services memory may still hold what the hand-off reads.
 // Returns the number of ranges and their bytes.
 STATIC
-UINTN
+__attribute__((unused)) UINTN
 DarwinOutsideRanges (
   CONST VOID  *Map,
   UINTN       MapSize,

@@ -98,9 +98,14 @@ def main():
         return
     adb = ['adb', '-s', args.serial]
     target = '/dev/block/by-name/unixnu'
+    probe = subprocess.run([*adb, 'shell', 'id'], capture_output=True, text=True, timeout=15)
+    direct_root = probe.stdout.startswith('uid=0(')
+
+    def root_command(command):
+        return command if direct_root else 'su -c ' + shlex.quote(command)
 
     def root(command, **options):
-        return subprocess.run([*adb, 'exec-out', 'su -c ' + shlex.quote(command)], check=True, **options)
+        return subprocess.run([*adb, 'exec-out', root_command(command)], check=True, **options)
 
     def push(path):
         remote = '/data/local/tmp/' + args.assets.name + '-' + path.name
@@ -213,17 +218,36 @@ def main():
             if (image['format'] != 'raw' or source.stat().st_size != image['raw_bytes'] or
                     image['raw_bytes'] % 4096):
                 raise RuntimeError('Invalid raw system window: ' + image['name'])
-            remote = shlex.quote(push(source))
+            offset, count = image['offset'], image['raw_bytes']
+            command = (f'dd of={target} bs=4194304 seek={offset} oflag=seek_bytes '
+                       'conv=notrunc,fsync')
+            process = subprocess.Popen([*adb, 'exec-in', root_command(command)],
+                                       stdin=subprocess.PIPE)
+            sent = 0
+            digest = hashlib.sha256()
             try:
-                root(f'dd if={remote} of={target} bs=4194304 seek={image["offset"]} oflag=seek_bytes conv=notrunc,fsync')
-                offset, count = image['offset'], image['raw_bytes']
-                digest = root(f'set -o pipefail; dd if={target} bs=4194304 skip={offset} count={count} '
-                              'iflag=skip_bytes,count_bytes status=none | sha256sum',
-                              stdout=subprocess.PIPE).stdout.decode().split()[0]
-                if digest != image['sha256']:
-                    raise RuntimeError('UFS readback differs from ' + image['name'])
-            finally:
-                root(f'rm -f {remote}')
+                with source.open('rb') as stream:
+                    while True:
+                        block = stream.read(4 * 1024 * 1024)
+                        if not block:
+                            break
+                        process.stdin.write(block)
+                        digest.update(block)
+                        sent += len(block)
+                process.stdin.close()
+                if process.wait() != 0:
+                    raise RuntimeError('UFS image write failed: ' + image['name'])
+            except BaseException:
+                process.terminate()
+                process.wait()
+                raise
+            if sent != count or digest.hexdigest() != image['sha256']:
+                raise RuntimeError('Source image differs from recorded identity: ' + image['name'])
+            digest = root(f'set -o pipefail; dd if={target} bs=4194304 skip={offset} count={count} '
+                          'iflag=skip_bytes,count_bytes status=none | sha256sum',
+                          stdout=subprocess.PIPE).stdout.decode().split()[0]
+            if digest != image['sha256']:
+                raise RuntimeError('UFS readback differs from ' + image['name'])
             installed.append(image)
             progress.write_text(json.dumps(installed, indent=2) + '\n')
             print(f'{image["name"]}: {image["raw_bytes"]} bytes persisted', flush=True)
