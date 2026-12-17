@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-17 17:28 CST",
+  "candidate": "p0-all-ro",
+  "status": "candidate-built-static-verified-device-verification-pending",
+  "current_truth_remains": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets",
+  "candidate_dir": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro",
+  "based_on_candidate": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all",
+  "sources": {
+    "UniXNU_marble": {
+      "head": "0b17c7afdb925d4a870571e1f1191bde5f865b74",
+      "uncommitted": [
+        "package/MarbleSystemOS.c",
+        "scripts/marble.py",
+        "scripts/pack_ios18_ufs.py",
+        "ios18/source/scripts/rust-pac-rewrite.py",
+        "ios18/source/scripts/test-rust-pac-rewrite.py"
+      ],
+      "pac_rewrite_sha256": "80e375d50fc85c5c07b0cd69c91d9d7bee99829e678752309445985703c6a9f9",
+      "pac_test_sha256": "bb35d23d1373764459cae6b76f0192ceb2e0b919cea3af0588d8075ca264c412",
+      "note": "本轮未修改 UniXNU_marble 源码；仅重跑 prepare_ios18_wallpaper.py 与 pack_ios18_ufs.py 打包。"
+    },
+    "NativeMetal": {
+      "worktree": "/Volumes/Untitled/marble/FOX/work/upstream/NativeMetal",
+      "head": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+      "branch": "port/marble-a725-ios18",
+      "frontend_source_sha256": "26432bbf7fee34f986477092afa7eae4cdaad04ddb361f64aefc528057c468f7",
+      "ffi_source_sha256": "d6bf3fddead04c14ab3d708091fb28ef2ac5725623260a73c1db0b8ad264e959",
+      "uncommitted_changes": [
+        "objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm",
+        "rust/native-metal-v2-ffi/src/lib.rs"
+      ],
+      "patch": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-ro-native-metal.patch",
+        "sha256": "503a37f83bb53406d2aa5e765b69004d4c0aedcfdd2019442a36eb115d584752",
+        "base": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+        "scope": "p0-all changes + p0-all-ro read-only color attachment fix"
+      }
+    }
+  },
+  "fixes": {
+    "P0-2 next error color attachment texture is GPU read-only": {
+      "device_evidence_from_p0_all": "records/persistent-ios18-20261217-native-metal-p0-all.json: cameracaptured exits namespace=0 code=0x100 292 times; _native_adreno_metal_rows next error: cameracaptur#1: driver error -1: color attachment texture is GPU read-only; nonfatal: MTLBinaryArchive / precompiled Apple pipeline library unsupported (-5).",
+      "root_cause_static": "NativeAdrenoMetalV2.mm bindYCbCrRenderTarget only enabled the writable YCbCr target shadow for non-strict-RO usage. For MTLPixelFormatRGB8_420_2P(540)/RGB10_420_2P(543) IOSurfaces with strict read-only usage (ShaderRead or ShaderRead|PixelFormatView) the bindYCbCrCodes path imported the 540/543 IOSurface as a direct TPL1 two-plane sampling texture with _gpuReadOnly=YES/_isImmutableGpuRo=YES. cameracaptured's colorCube pipeline passes 540 with a ShaderRead-only usage hint and then binds the same texture as a color attachment, so renderCommandEncoderWithDescriptor: rejected it on the (tex->_gpuReadOnly || tex->_isImmutableGpuRo) check.",
+      "metal_semantics_check": "Apple Metal.framework MTLTexture.h documents MTLTextureUsage as an optimization hint for the driver, not a hard API restriction. NativeMetal upstream/main 9ab2d5a and inspected forks/branches keep the same RO reject logic with no existing 540/543 fix; UniXNU device records only use disable-jobs=com.apple.cameracaptured as a workaround, not a driver fix. NativeMetal WindowServer host test already has precedent for shadow fallback when the same IOSurface is first imported read-only and later used writable.",
+      "approach": [
+        "Add nm_v2_is_rgb420_2p_mtl_format(uint64_t mtlFmt) for 540/543.",
+        "Route all two-plane 540/543 IOSurface textures, regardless of desc.usage, to the writable RGBA8Unorm (540) / RGB10A2Unorm (543) seed-tracked shadow proxy: upload converts two-plane YCbCr to RGB before submit; post-retire writeback converts the proxy back to two-plane YCbCr under IOSurface RW lock with cache scope. Remove the strict-RO direct TPL1 bindYCbCrCodes path for 540/543.",
+        "Exclude 540/543 from strict-RO wantRo in fast path, shadow directRoot path and slice path so non-YCbCr proxy 540/543 textures cannot be marked GPU read-only.",
+        "Keep the color attachment RO error text unchanged and add a failure-only metal_rows diagnostic line: RO-ATT fmt=... use=0x... WxH 4cc=... sh=... par=... imm=....",
+        "Update rust/native-metal-v2-ffi/src/lib.rs 540/543 proxy comment to match the all-writable-shadow behavior."
+      ],
+      "host_tests": {
+        "build": "build_ios18_native_metal.py --no-seed-pack succeeded; PAC audit PASS: 603 blr, 55 br (tail-calls), 52 jump-table br preserved (15 objects; audit=52 jt / 55 br / 603 blr)",
+        "ffi_unit_test": "cargo +1.98.0 test -p native-metal-v2-ffi --lib -> 42 passed; 0 failed",
+        "targeted_rgb420_test": "ffi_maps_rgb420_2p_formats_to_single_plane_proxies -> 1 passed",
+        "schema_check": "python3 tools/verify_schemas.py -> PASS",
+        "diff_check": "git diff --check clean for NativeMetal",
+        "conversion_tests_reused": "p0-all 24-case host YCbCr conversion test (mode 1..4 x matrix 0..2 x RGBA8/RGB10A2) passed for the same conversion routines before packaging; this candidate reuses them for target path."
+      },
+      "known_risks": [
+        "First device exercise of the writable 540/543 target shadow path for strict-RO textures; need device check that cameracaptured no longer loops on GPU read-only.",
+        "If RO-ATT still fires on device, the new failure-only diagnostic line identifies actual fmt/usage/4cc/shadow/parent/immutable state.",
+        "RGB10A2 upload path keeps the existing 8-bit YCbCr->RGB conversion precision noted in p0-all.",
+        "Nonfatal MTLBinaryArchive / precompiled Apple pipeline library unsupported (-5) is unchanged and still expected in logs.",
+        "P0-3 lock-screen ~6 s powerstate 0 behavior was not changed in this candidate."
+      ]
+    }
+  },
+  "artifacts": {
+    "marble_persistent_boot.img": {
+      "bytes": 48439296,
+      "sha256": "98ed386eeadf474d35783d1fb1c9da4f61f1dcdefc9f6913cbac60abbedaa936"
+    },
+    "firmware.bin": {
+      "bytes": 48424259,
+      "sha256": "032844f78c117a792c138150aba90016a282f162e5e201b143001bc9a6087657"
+    },
+    "KernelSeed.bin": {
+      "bytes": 73256960,
+      "sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9"
+    },
+    "root_manifest.bin": {
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "merged.gpuaddon": {
+      "bytes": 46324944,
+      "sha256": "6a589fdd2877f320e60c8f8e3c386f5087e415b0cf3aeea8ec176ebeadf67208",
+      "entries": 621
+    },
+    "persistent-boot.json": {
+      "bytes": 3856,
+      "sha256": "62e122e6ec4857186e0a129ff25316256b98b30493dc494fd612452849ec9d76",
+      "boot_args_len": 710,
+      "boot_args_identical_to_p0_all": true,
+      "usb_owner": "firmware",
+      "enabled_cpu_affinities": [
+        0,
+        512,
+        768,
+        1024,
+        1280,
+        1536,
+        1792
+      ],
+      "data_logical_bytes": 137438953472,
+      "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+    },
+    "storage_images.json": {
+      "bytes": 922,
+      "sha256": "d291cc2ae02498363418ff1d175495f764a633e753d73689d1d7c859163a7af4"
+    },
+    "kernel.macho": {
+      "bytes": 60882944,
+      "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+    },
+    "volume.img": {
+      "bytes": 51380224,
+      "sha256": "e74bc3b0229c465f1ad44bf56f47d3c20586d769e0a6233e0666bec0a29bc93d"
+    },
+    "metal.gpuaddon": {
+      "bytes": 40034880,
+      "sha256": "2413987e6797b8782d0c419f285cfbac373f10c6d32ddb2556acd4443cd155b0",
+      "entries": 115,
+      "contains_wallpaper_event_timing_from_fix2": true,
+      "contains_publish_marker": true
+    },
+    "metal.gpuaddon.built": {
+      "bytes": 5045352,
+      "sha256": "d5cfb9994c9ed93d2a2cd158dde70415a23954bf09a0a4ae6418c06009af4c25",
+      "note": "raw NativeMetal build addon before wallpaper/event-timing merge"
+    },
+    "userspace.json": {
+      "bytes": 2455,
+      "sha256": "d9a4daacb3eeb6f82acc658c140b0836ad07d80a4ecbeb857d15a9dd319f6620",
+      "addon_sha256": "2413987e6797b8782d0c419f285cfbac373f10c6d32ddb2556acd4443cd155b0",
+      "publish": true
+    },
+    "NativeAdrenoMetal": {
+      "bytes": 9358944,
+      "sha256": "3085c3458acded69abc0a24e64c29b64e90026405d169c92d71ab2196d6aa698",
+      "cdhash": "de56d5b87b67e50704d2d8c6479f224320f984b1"
+    },
+    "MarblePhoneUI.dylib": {
+      "bytes": 97840,
+      "sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4",
+      "cdhash": "03a1986e6cdf3b1d2dd983fc3787b605399791d9"
+    },
+    "owner.trustcache": {
+      "bytes": 72,
+      "sha256": "eca59754dcaa0e1246b2338a2c46703929a0dfcccf330664a39f25b61b4fa50b"
+    }
+  },
+  "packaging": {
+    "pack_log": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro/pack.log",
+    "build_log": "/tmp/build_p0_all_ro.log",
+    "boot_args_match_p0_all": "persistent-boot.json diff vs p0-all is limited to image path, gpu_addon_sha256, NativeAdrenoMetal bundle sha256 and owner_trust_cache_sha256; boot_args identical (710 B).",
+    "candidate_state": "assets prepared under p0-all-ro/persistent/assets; NOT installed on device; device verification pending. current remains fix2."
+  },
+  "verification": {
+    "host_static": [
+      "git diff --check clean for NativeMetal",
+      "build_ios18_native_metal.py --no-seed-pack --output p0-all-ro succeeded with PAC audit PASS",
+      "cargo +1.98.0 test -p native-metal-v2-ffi --lib -> 42 passed; 0 failed",
+      "python3 tools/verify_schemas.py -> PASS",
+      "prepare_ios18_wallpaper.py merged 103 wallpaper resources + 2 event-timing profiles; metal.gpuaddon 115 entries",
+      "pack_ios18_ufs.py merged 621-file merged.gpuaddon; boot_args identical to p0-all"
+    ],
+    "device": "NOT installed and NOT device-verified in this round (device reboot/recovery-mode switching operations are blocked by current environment constraints). p0-all remains the last device-verified candidate (partial pass).",
+    "pending": [
+      "install p0-all-ro on boot_b when device installation window is available and verify screen/lock/home/touch",
+      "verify cameracaptured no longer emits color attachment texture is GPU read-only and namespace=0 code=0x100 exits drop to zero or near zero; check RO-ATT diagnostic if any",
+      "verify P0-1 MercuryPosterExtension 0 exits, 16 GiB memory _mem_size=0x400000000, and inspect nonfatal MTLBinaryArchive / precompiled Apple pipeline library unsupported (-5) rows",
+      "only after p0-all-ro is device-verified, consider promoting it into docs/build-manifest.json, docs/verification-index.md current and CURRENT.json"
+    ]
+  }
+}
