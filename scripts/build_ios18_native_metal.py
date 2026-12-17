@@ -22,10 +22,20 @@ DEVICE = Path(__file__).resolve().parents[1]
 WORK = DEVICE.parent
 ROOT_WS = WORK.parent
 NM_REPO = WORK / 'upstream/NativeMetal'
-UPSTREAM_UNIXNU = WORK / 'upstream/UniXNU'
-MESA_SRC = WORK / 'UniXNU/.cache/mesa-work'
+UNIXNU_SOURCE = DEVICE / 'ios18/source'
 OUT_ROOT = ROOT_WS / 'outputs/UniXNU_marble/ios18-port/native-metal'
-MESA_BLD = OUT_ROOT / 'mesa-compiler-ios18'
+OFFICIAL_MESA_SRC = OUT_ROOT / 'mesa-85fda3b3'
+OFFICIAL_MESA_BLD = OUT_ROOT / 'mesa-native-ios18'
+LEGACY_MESA_SRC = WORK / 'UniXNU/.cache/mesa-work'
+LEGACY_MESA_BLD = OUT_ROOT / 'mesa-compiler-ios18'
+# The fix2 AIR hooks live in the local Mesa worktree. Prefer the official
+# pinned Mesa build once scripts/build_marble_mesa.py has produced it; keep
+# the existing local build usable in this device workspace.
+if (OFFICIAL_MESA_BLD / 'src/freedreno/ir3/libfreedreno_ir3.a').is_file():
+    MESA_SRC, MESA_BLD = OFFICIAL_MESA_SRC, OFFICIAL_MESA_BLD
+else:
+    MESA_SRC, MESA_BLD = LEGACY_MESA_SRC, LEGACY_MESA_BLD
+LEGACY_MESA = MESA_SRC == LEGACY_MESA_SRC
 BASELINE_ADDON = OUT_ROOT / 'inputs/resources.gpuaddon'
 LLVM_OBJCOPY = llvm_tool('llvm-objcopy')
 
@@ -135,8 +145,8 @@ def compile_cpp_objects(out_dir: Path, sdk: str) -> list[Path]:
     air_inc = [
         '-DHAVE_FUNC_ATTRIBUTE_PACKED=1',
         '-DNM_AIR_HAS_MESA=1',
-        '-DNM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1',
-        '-DNM_AIR_MESA_HAS_TIGHT_SY_CAP=1',
+        *(['-DNM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1',
+          '-DNM_AIR_MESA_HAS_TIGHT_SY_CAP=1'] if LEGACY_MESA else []),
         '-DNDEBUG',
         f'-I{NM_REPO / "schema/include"}',
         f'-I{air_dir / "include"}',
@@ -279,6 +289,8 @@ def main():
     out_dir = args.output.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    if not all((MESA_BLD / rel).is_file() for rel in MESA_LIBS) or not MESA_SRC.is_dir():
+        raise SystemExit('Run scripts/build_marble_mesa.py with the Mesa Python environment first')
     pac_ffi = build_rust_ffi(out_dir)
     objs = compile_cpp_objects(out_dir, sdk)
 
@@ -306,7 +318,7 @@ def main():
     ])
 
     # Rewrite Rust indirect branches through RustPacBoundary trampolines for arm64e PAC safety.
-    run([sys.executable, UPSTREAM_UNIXNU / 'scripts/rust-pac-rewrite.py',
+    run([sys.executable, UNIXNU_SOURCE / 'scripts/rust-pac-rewrite.py',
          exe, link_map, pac_ffi.name])
     run(['strip', '-x', exe])
 

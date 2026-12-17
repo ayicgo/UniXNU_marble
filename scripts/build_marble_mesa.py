@@ -5,7 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-from build_ios18_native_metal import DEVICE, MESA_BLD, MESA_LIBS, MESA_SRC
+from build_ios18_native_metal import DEVICE, OUT_ROOT, MESA_LIBS
+
+MESA_SRC = OUT_ROOT / 'mesa-85fda3b3'
+MESA_BLD = OUT_ROOT / 'mesa-native-ios18'
 
 REV = '85fda3b36405bcaea8bffc64aa4f2651dc90770d'
 URL = 'https://chromium.googlesource.com/external/gitlab.freedesktop.org/mesa/mesa'

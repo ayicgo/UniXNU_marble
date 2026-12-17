@@ -20,6 +20,8 @@ extern "C" int armcpu_spi_mask(uint32_t,bool);
 extern "C" kern_return_t OSKextLoadKextWithIdentifier(const char *);
 extern "C" kmod_info_t g_kernel_kmod_info;
 extern "C" unsigned int real_ncpus;
+extern "C" char kernel_uuid_string[];
+extern "C" char bootsessionuuid_string[];
 extern "C" void marble_usb_static_init(void) __asm__("__GLOBAL__sub_I_MarbleUsb.cpp");
 extern "C" {volatile uint32_t native_usb_stats[54];}
 namespace {
@@ -36,6 +38,14 @@ constexpr uint16_t kPhyCalibrationOffsets[]=ROOT_STAGE_USB_PHY_CALIBRATION_OFFSE
 IOLock *gRoleLock;
 volatile bool gStopping;
 int gWanted=1,gApplied=-1;
+// A detach ends the previous session even if UCSI reports a fresh attach
+// before the worker runs or while AppleUSBXDCI is accepting a connection.
+bool gDetachPending;
+unsigned gCableFailures;
+constexpr unsigned kCableAttempts=4;
+bool cableWorkPending() {
+    return (gDetachPending || gWanted!=gApplied) && gCableFailures<kCableAttempts;
+}
 void stage(int value){native_usb_stats[0]=uint32_t(value);IOLog("MarbleUSB: stage=%d\n",value);}
 void barrier(){__asm__ volatile("dsb sy" ::: "memory");}
 bool mapRegion(Region &r,uint64_t address,uint64_t size){
@@ -188,7 +198,13 @@ public:
         self->setProperty("NativeUSBControllerID",native_usb_stats[1],32);
         self->setProperty("NativeUSBPowerOn",native_usb_stats[12],32);
         self->setProperty("NativeUSBPowerOff",native_usb_stats[13],32);
+        self->setProperty("NativeUSBCableResult",native_usb_stats[20],32);
+        self->setProperty("NativeUSBCableCalls",native_usb_stats[35],32);
         self->setProperty("NativeCPUCount",real_ncpus,32);
+        // Identity from the running XNU image and IOPMrootDomain. A boot
+        // argument supplied by the packaging host cannot attest either.
+        self->setProperty("NativeKernelUUID",kernel_uuid_string);
+        self->setProperty("NativeBootSessionUUID",bootsessionuuid_string);
         return IOService::serializeProperties(serializer);
     }
     static void route(QcomDwc3Nub *nub) {
@@ -515,14 +531,27 @@ bool hardwareStart() {
 void cableWorker(void *,wait_result_t) {
     for(;;) {
         IOLockLock(gRoleLock);
-        while(gWanted==gApplied&&!gStopping)IOLockSleep(gRoleLock,&gWanted,THREAD_UNINT);
+        while(!cableWorkPending()&&!gStopping)IOLockSleep(gRoleLock,&gWanted,THREAD_UNINT);
         if(gStopping){IOLockUnlock(gRoleLock);break;}
-        const int connected=gWanted;IOLockUnlock(gRoleLock);
+        const int connected=gDetachPending ? 0 : gWanted;
+        IOLockUnlock(gRoleLock);
         if(connected)IOService::getResourceService()->setProperty("AppleUSBCableType","USBHost");
         else IOService::getResourceService()->removeProperty("AppleUSBCableType");
-        native_usb_stats[20]=uint32_t(controller->cable(connected));
-        IOLockLock(gRoleLock);gApplied=connected;IOLockUnlock(gRoleLock);
+        const IOReturn result=controller->cable(connected);
+        native_usb_stats[20]=uint32_t(result);
         ++native_usb_stats[35];
+        unsigned delay=0;
+        IOLockLock(gRoleLock);
+        if(result==kIOReturnSuccess) {
+            gApplied=connected;
+            if(!connected)gDetachPending=false;
+            gCableFailures=0;
+        } else if(!connected || !gDetachPending) {
+            // A failed connect superseded by a detach needs no retry.
+            if(++gCableFailures<kCableAttempts)delay=50u<<(gCableFailures-1);
+        }
+        IOLockUnlock(gRoleLock);
+        if(delay)IOSleep(delay);
     }
     thread_terminate(current_thread());
 }
@@ -560,7 +589,14 @@ void startWorker(void *,wait_result_t) {
 
 extern "C" void native_marble_usb_vbus(int online) {
     if(!gRoleLock||gStopping)return;
-    IOLockLock(gRoleLock);gWanted=online!=0;IOLockWakeup(gRoleLock,&gWanted,false);IOLockUnlock(gRoleLock);
+    IOLockLock(gRoleLock);
+    if(gWanted!=(online!=0)) {
+        gWanted=online!=0;
+        if(!gWanted)gDetachPending=true;
+        gCableFailures=0;
+        IOLockWakeup(gRoleLock,&gWanted,false);
+    }
+    IOLockUnlock(gRoleLock);
 }
 extern "C" void native_marble_usb_start(void) {
     static unsigned started;

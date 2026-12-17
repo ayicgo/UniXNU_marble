@@ -68,16 +68,16 @@
     "base": "52fcbe46279857111af7d2a6470a47ffcab7a97d",
     "source": "ios18/sources/Ath12kWifi",
     "files": 264,
-    "index_sha256": "dd208a8df2fa97e28ba0d04b01672c5a05cd263c109cff6d38d36d6ca2774917",
-    "sha256": "12e9e1d840fcca6d958f3eace99589c7e85e5c03e44cad35ac214ea0641f15ba"
+    "index_sha256": "17a0fd2d5e1174cd90c98e97762881369bc309d41481da97cf341f0ae326c6d1",
+    "sha256": "f826ab119421c0f13783330d5244dc1219e83dd535c84cd65330968340113630"
   },
   "DarwinBoot": {
     "url": "https://github.com/UniXNU/DarwinBoot.git",
     "base": "3c75734014cdab0acd9541e88057b7606ee7ae08",
     "source": "ios18/sources/DarwinBoot",
     "files": 25,
-    "index_sha256": "e9b1dc451b90b9a869acc1d3ea5920bdef05c57639b50a71f73955b6937bf665",
-    "sha256": "4708aedb06783f40345e700eb8ed5a2a1fea7281f24ed1b101ec3f68dad109e4"
+    "index_sha256": "446ea153a6019b88c4bfca0f778096a633739ae9e629b8fb27338b86daa18773",
+    "sha256": "3a13ace2602e2641c24e771eef5832c9137d98597428d2e42eea908646de5b41"
   },
   "GopFramebuffer": {
     "url": "https://github.com/UniXNU/GopFramebuffer.git",

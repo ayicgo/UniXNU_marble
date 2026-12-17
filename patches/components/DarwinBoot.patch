@@ -2560,3 +2560,459 @@ index 0000000000000000000000000000000000000000..6d2f86416589e733d0d3802749c348c7
 +        if expected:
 +            assert small[0][0] == expected[0][0]
 +    print('PASS: window start by usable memory, excluded-range table, table overflow, 400 random maps against the model')
+diff --git a/DarwinBootPkg/Driver/DarwinBoot.c b/DarwinBootPkg/Driver/DarwinBoot.c
+index 3932b495a601432dd1d56ce74672ad81525d11ce..233a775730b4c7047f784046bc16b045b57df5af 100644
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -19,6 +19,7 @@ EFI_STATUS DarwinResidentRun(ROOT_STAGE_TABLE *,UINT64,UINT64,UINT64,UINT64,UINT
+ #include "BootVideo.h"
+ #include "PackedRamdisk.h"
+ #include "WindowSize.h"
++#include "MemoryWindow.h"
+ 
+ #define WINDOW_SIZE  SIZE_256MB
+ #define BLOCK_SIZE   SIZE_2MB
+@@ -40,9 +41,21 @@ typedef struct {
+   UINT64   Entry;
+ } KERNEL;
+ 
++typedef struct {
++  UINT64 Kernel;
++  UINT64 Args;
++  UINT64 Tree;
++  UINT64 Ramdisk;
++  UINT64 TrustCache;
++  UINT64 Addon;
++  UINT64 Policy;
++  UINT64 Used;
++} LAYOUT;
++
+ STATIC EFI_HANDLE  mImage;
+ UINT64 EFIAPI DarwinCurrentEl (VOID);
+ VOID EFIAPI DarwinEnter (UINT64 Args, UINT64 Entry, UINT64 Memory, UINT64 Size, UINT64 VideoBase, UINT64 VideoBytes);
++VOID DarwinFlush (UINT64 Address, UINT64 Size);
+ 
+ #define READ_SYSREG(Name)  ({ UINT64 Value_; __asm__ volatile ("mrs %0, " #Name : "=r" (Value_)); Value_; })
+ 
+@@ -270,7 +283,7 @@ ParseKernel (CONST UINT8 *Data, UINTN Size, KERNEL *Kernel)
+ 
+ STATIC
+ BOOLEAN
+-AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINTN *AddonOffset, UINTN *PolicyOffset, UINTN *RootOffset, UINT64 *WindowSize, BOOLEAN *KeepPacked)
++AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINTN *AddonOffset, UINTN *PolicyOffset, UINTN *RootOffset, UINT64 *WindowSize, BOOLEAN *KeepPacked, UINTN *ExcludedOffset, UINTN *ExcludedCapacity)
+ {
+   UINT32 Properties;
+   UINT32 Children;
+@@ -282,6 +295,8 @@ AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN Parent
+   UINTN  AddonCandidate;
+   UINTN  PolicyCandidate;
+   UINTN  MemoryCandidate;
++  UINTN  ExcludedCandidate;
++  UINTN  ExcludedLength;
+   UINTN  RootCandidate;
+   CONST UINT8 *Name;
+   UINTN  NameLength;
+@@ -293,6 +308,8 @@ AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN Parent
+   AddonCandidate = MAX_UINTN;
+   PolicyCandidate = MAX_UINTN;
+   MemoryCandidate = MAX_UINTN;
++  ExcludedCandidate = MAX_UINTN;
++  ExcludedLength = 0;
+   RootCandidate = MAX_UINTN;
+   if ((Depth > 64) || (Size - *Offset < 8)) { return FALSE; }
+   Properties = U32 (Data + *Offset);
+@@ -339,6 +356,12 @@ AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN Parent
+       if ((MemoryCandidate != MAX_UINTN) || (Length != 8)) { return FALSE; }
+       MemoryCandidate = *Offset;
+     }
++    if (AsciiStrCmp ((CONST CHAR8 *)(Data + *Offset - 36), "darwinboot-memory-excluded") == 0) {
++      if ((ExcludedCandidate != MAX_UINTN) || (Length < 16) || (Length & 15) ||
++          !IsZeroBuffer (Data + *Offset, Length)) { return FALSE; }
++      ExcludedCandidate = *Offset;
++      ExcludedLength = Length;
++    }
+     *Offset += Length;
+     if (ALIGN_VALUE (*Offset, 4) > Size) { return FALSE; }
+     *Offset = ALIGN_VALUE (*Offset, 4);
+@@ -368,13 +391,18 @@ AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN Parent
+     *WindowSize = U64 (Data + MemoryCandidate);
+     if (!DarwinWindowSizeValid (*WindowSize)) { return FALSE; }
+   }
++  if (ExcludedCandidate != MAX_UINTN) {
++    if ((Path != 1) || (*ExcludedOffset != MAX_UINTN)) { return FALSE; }
++    *ExcludedOffset = ExcludedCandidate;
++    *ExcludedCapacity = ExcludedLength / 16;
++  }
+   if ((Path == 2) && (RootCandidate != MAX_UINTN)) {
+     if (*RootOffset != MAX_UINTN) { return FALSE; }
+     *RootOffset = RootCandidate;
+   }
+   if (Children > (Size - *Offset) / 8) { return FALSE; }
+   for (Index = 0; Index < Children; Index++) {
+-    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, AddonOffset, PolicyOffset, RootOffset, WindowSize, KeepPacked)) { return FALSE; }
++    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, AddonOffset, PolicyOffset, RootOffset, WindowSize, KeepPacked, ExcludedOffset, ExcludedCapacity)) { return FALSE; }
+   }
+   return TRUE;
+ }
+@@ -559,6 +587,131 @@ AllocateWindow (KERNEL *Kernel, UINT64 WindowSize, EFI_PHYSICAL_ADDRESS *Address
+   return Status;
+ }
+ 
++// The window of a kernel that accepts excluded ranges (MemoryWindow.h): the start with the most usable memory
++// inside WindowSize bytes. Only the head is allocated; DarwinBoot retires the holes and firmware reservations.
++STATIC
++EFI_STATUS
++AllocateSpan (KERNEL *Kernel, UINT64 WindowSize, UINT64 HeadSize, EFI_PHYSICAL_ADDRESS *Address)
++{
++  EFI_MEMORY_DESCRIPTOR *Map;
++  EFI_STATUS            Status;
++  UINTN                 Capacity;
++  UINTN                 Size;
++  UINTN                 Key;
++  UINTN                 Stride;
++  UINT64                Candidate;
++  UINT64                Usable;
++  UINT64                SkipUsable;
++  UINT64                SkipAddress;
++  CHAR16                Line[96];
++
++  *Address = 0;
++  Map = NULL;
++  Capacity = 0;
++  Status = GetMap (&Map, &Capacity, &Size, &Key, &Stride);
++  if (EFI_ERROR (Status)) { if (Map != NULL) { FreePool (Map); } return Status; }
++  SkipUsable = MAX_UINT64;
++  SkipAddress = 0;
++  for (;;) {
++    Candidate = DarwinWindowStart (Map, Size, Stride, BLOCK_SIZE, Kernel->Base & (BLOCK_SIZE - 1), HeadSize, WindowSize,
++                                   SkipUsable, SkipAddress, &Usable);
++    if (Candidate == 0) { Status = EFI_OUT_OF_RESOURCES; break; }
++    SkipUsable = Usable;
++    SkipAddress = Candidate;
++    Status = gBS->AllocatePages (AllocateAddress, EfiLoaderCode, EFI_SIZE_TO_PAGES (HeadSize), &Candidate);
++    if (!EFI_ERROR (Status)) { *Address = Candidate; break; }
++  }
++  if (EFI_ERROR (Status)) {
++    UnicodeSPrint (Line, sizeof (Line), L"NO WINDOW %lx HEAD %lx", WindowSize, HeadSize);
++    DiagDraw (Line, 0);
++  }
++  FreePool (Map);
++  return Status;
++}
++
++// The image behind the kernel: trust caches at the start of the head, then the kernel, boot arguments, device tree,
++// RAM disk, GPU addon and root policies. Every boundary is aligned to at most 16 KiB, so the bytes used are the
++// same at every address that has the kernel's offset inside a 2 MiB block.
++STATIC
++VOID
++PlaceImage (
++  UINT64        Address,
++  CONST KERNEL  *Kernel,
++  UINTN         TreeSize,
++  UINTN         RamdiskBytes,
++  UINTN         TrustCacheSize,
++  UINTN         AddonSize,
++  UINTN         PolicySize,
++  LAYOUT        *Layout
++  )
++{
++  UINTN  TrustCacheMemorySize;
++  UINT64 Prefix;
++
++  TrustCacheMemorySize = ALIGN_VALUE (TrustCacheSize, SIZE_16KB);
++  Prefix = ALIGN_VALUE (TrustCacheMemorySize, BLOCK_SIZE);
++  Layout->TrustCache = Address;
++  Layout->Kernel = Address + Prefix;
++  Layout->Args = ALIGN_VALUE (Layout->Kernel + Kernel->End - Kernel->Base, SIZE_16KB);
++  Layout->Tree = Layout->Args + EFI_PAGE_SIZE;
++  Layout->Ramdisk = ALIGN_VALUE (Layout->Tree + TreeSize, EFI_PAGE_SIZE);
++  Layout->Addon = ALIGN_VALUE (Layout->Ramdisk + RamdiskBytes, SIZE_16KB);
++  Layout->Policy = ALIGN_VALUE (Layout->Addon + AddonSize, SIZE_16KB);
++  Layout->Used = ALIGN_VALUE (Layout->Policy + PolicySize, SIZE_16KB) - Address;
++}
++
++// Fill the device tree's table from a memory map and report the usable bytes as the memory size. FALSE when the
++// head is no longer whole, which the head allocation rules out.
++STATIC
++BOOLEAN
++DescribeWindow (
++  CONST VOID        *Map,
++  UINTN             MapSize,
++  UINTN             Stride,
++  UINT64            Address,
++  UINT64            WindowSize,
++  UINT64            HeadSize,
++  UINT8             *Table,
++  UINTN             Capacity,
++  DARWIN_BOOT_ARGS  *Args,
++  UINTN             *Count
++  )
++{
++  UINT64 Excluded;
++
++  if ((Capacity == 0) || (Address > MAX_UINT64 - WindowSize) || (HeadSize > WindowSize)) { return FALSE; }
++  if (DarwinRunEnd (Map, MapSize, Stride, FALSE, Address, Address + HeadSize) != Address + HeadSize) { return FALSE; }
++  *Count = DarwinWindowExclusions (Map, MapSize, Stride, Address, WindowSize, Table, Capacity, &Excluded);
++  if (Excluded >= WindowSize) { return FALSE; }
++  Args->MemorySizeActual = WindowSize - Excluded;
++  return TRUE;
++}
++
++STATIC
++VOID
++FlushUsable (
++  UINT64       Address,
++  UINT64       WindowSize,
++  UINT64       HeadSize,
++  CONST UINT8  *Excluded,
++  UINTN        Count
++  )
++{
++  UINT64 Cursor;
++  UINT64 Limit;
++  UINTN  Index;
++
++  Cursor = Address + HeadSize;
++  Limit = Address + WindowSize;
++  for (Index = 0; Index < Count; Index++) {
++    const UINT64 Base = DarwinRangeBase (Excluded, Index);
++    const UINT64 End = Base + DarwinRangeSize (Excluded, Index);
++    if (Base > Cursor) { DarwinFlush (Cursor, Base - Cursor); }
++    if (End > Cursor) { Cursor = End; }
++  }
++  if (Cursor < Limit) { DarwinFlush (Cursor, Limit - Cursor); }
++}
++
+ STATIC
+ EFI_STATUS
+ EFIAPI
+@@ -588,6 +741,13 @@ Boot (
+   UINT64                          TreeAddress;
+   UINT64                          Used;
+   UINT64                          WindowSize;
++  UINT64                          HeadSize;
++  UINT64                          Allocated;
++  UINTN                           ExcludedOffset;
++  UINTN                           ExcludedCapacity;
++  UINTN                           ExcludedCount;
++  UINT8                           *Excluded;
++  LAYOUT                          Layout;
+   UINT64                          RamdiskAddress;
+   UINTN                           RamdiskOffset;
+   UINTN                           RamdiskBytes;
+@@ -682,6 +842,12 @@ Reload:
+   Status = ReadFile (Root, TreePath, SIZE_16MB, &Tree, &TreeSize);
+   if (EFI_ERROR (Status)) { goto Fail; }
+   Offset = 0;
++  ExcludedOffset = MAX_UINTN;
++  ExcludedCapacity = 0;
++  ExcludedCount = 0;
++  Excluded = NULL;
++  HeadSize = 0;
++  Allocated = 0;
+   RamdiskOffset = MAX_UINTN;
+   TrustCacheOffset = MAX_UINTN;
+   AddonOffset = MAX_UINTN;
+@@ -689,7 +855,7 @@ Reload:
+   PolicyOffset = MAX_UINTN;
+   WindowSize = 0;
+   KeepPacked = FALSE;
+-  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &AddonOffset, &PolicyOffset, &RootOffset, &WindowSize, &KeepPacked) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
++  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &AddonOffset, &PolicyOffset, &RootOffset, &WindowSize, &KeepPacked, &ExcludedOffset, &ExcludedCapacity) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (KeepPacked && (!RamdiskPacked || (RamdiskOffset == MAX_UINTN))) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (WindowSize == 0) { WindowSize = WINDOW_SIZE; }
+   if (Kernel.Base > MAX_UINT64 - WindowSize) { Status = EFI_LOAD_ERROR; goto Fail; }
+@@ -753,6 +919,13 @@ Reload:
+   }
+   Status = ReadBootVideo (Video);
+   if (EFI_ERROR (Status)) { goto Fail; }
++  RamdiskBytes = ALIGN_VALUE (KeepPacked ? Request->RamdiskSize : RamdiskExpandedSize, EFI_PAGE_SIZE);
++  if (ExcludedOffset != MAX_UINTN) {
++    LAYOUT Estimate;
++    PlaceImage (BLOCK_SIZE + (Kernel.Base & (BLOCK_SIZE - 1)), &Kernel, TreeSize, RamdiskBytes,
++                TrustCacheSize, AddonSize, PolicySize, &Estimate);
++    HeadSize = ALIGN_VALUE (Estimate.Used + DARWIN_WINDOW_RESERVE (WindowSize), EFI_PAGE_SIZE);
++  }
+   if (RootOffset != MAX_UINTN) {
+     EFI_GUID RootGuid = ROOT_STAGE_GUID;
+     for (Index = 0; Index < gST->NumberOfTableEntries; Index++) {
+@@ -767,21 +940,32 @@ Reload:
+       Status = EFI_COMPROMISED_DATA; goto Fail;
+     }
+     Address = RootStage->KernelBase + (Kernel.Base & (BLOCK_SIZE - 1));
++    Allocated = 0;
++  } else if (ExcludedOffset != MAX_UINTN) {
++    Status = AllocateSpan (&Kernel, WindowSize, HeadSize, &Address);
++    Allocated = HeadSize;
++    if (EFI_ERROR (Status)) { goto Fail; }
+   } else {
+     Status = AllocateWindow (&Kernel, WindowSize, &Address);
++    Allocated = WindowSize;
+     if (EFI_ERROR (Status)) { goto Fail; }
+   }
++  PlaceImage (Address, &Kernel, TreeSize, RamdiskBytes, TrustCacheSize, AddonSize, PolicySize, &Layout);
+   TrustCacheMemorySize = ALIGN_VALUE (TrustCacheSize, SIZE_16KB);
+   Prefix = ALIGN_VALUE (TrustCacheMemorySize, BLOCK_SIZE);
+-  KernelAddress = Address + Prefix;
+-  ArgsAddress = ALIGN_VALUE (KernelAddress + Kernel.End - Kernel.Base, SIZE_16KB);
+-  TreeAddress = ArgsAddress + EFI_PAGE_SIZE;
+-  RamdiskAddress = ALIGN_VALUE (TreeAddress + TreeSize, EFI_PAGE_SIZE);
+-  RamdiskBytes = ALIGN_VALUE (KeepPacked ? Request->RamdiskSize : RamdiskExpandedSize, EFI_PAGE_SIZE);
+-  TrustCacheAddress = Address;
+-  AddonAddress = ALIGN_VALUE (RamdiskAddress + RamdiskBytes, SIZE_16KB);
+-  PolicyAddress = ALIGN_VALUE (AddonAddress + AddonSize, SIZE_16KB);
+-  Used = ALIGN_VALUE (PolicyAddress + PolicySize, SIZE_16KB) - Address;
++  KernelAddress = Layout.Kernel;
++  ArgsAddress = Layout.Args;
++  TreeAddress = Layout.Tree;
++  RamdiskAddress = Layout.Ramdisk;
++  TrustCacheAddress = Layout.TrustCache;
++  AddonAddress = Layout.Addon;
++  PolicyAddress = Layout.Policy;
++  Used = Layout.Used;
++  if (ExcludedOffset != MAX_UINTN && Used > HeadSize) {
++    Print (L"DARWINBOOT: used %lu head %lu\n", (UINT64)Used, (UINT64)HeadSize);
++    Status = EFI_BAD_BUFFER_SIZE;
++    goto Fail;
++  }
+   if (Used > WindowSize - BLOCK_SIZE) {
+     Print (L"DARWINBOOT: used %lu window %lu kernel %lu ramdisk %lu\n", (UINT64)Used, (UINT64)WindowSize, (UINT64)(Kernel.End - Kernel.Base), (UINT64)RamdiskBytes);
+     Status = EFI_BAD_BUFFER_SIZE;
+@@ -805,6 +989,9 @@ Reload:
+   Args->DeviceTreeLength = (UINT32)TreeSize;
+   CopyMem (Args->CommandLine, CommandLine, sizeof (CommandLine));
+   CopyMem ((VOID *)(UINTN)TreeAddress, Tree, TreeSize);
++  if (ExcludedOffset != MAX_UINTN) {
++    Excluded = (UINT8 *)(UINTN)(TreeAddress + ExcludedOffset);
++  }
+   if (RootStage != NULL) {
+     WriteUnaligned64 ((UINT64 *)(UINTN)(TreeAddress + RootOffset), (UINTN)RootStage);
+     WriteUnaligned64 ((UINT64 *)(UINTN)(TreeAddress + RootOffset + 8), sizeof (*RootStage));
+@@ -839,6 +1026,18 @@ Reload:
+   Root->Close (Root); Root = NULL;
+   Status = GetMap (&Map, &Capacity, &MapSize, &Key, &Stride);
+   if (EFI_ERROR (Status)) { goto Fail; }
++  if (Excluded != NULL) {
++    if (!DescribeWindow (Map, MapSize, Stride, Address, WindowSize, HeadSize, Excluded, ExcludedCapacity, Args, &ExcludedCount)) {
++      Status = EFI_LOAD_ERROR;
++      goto Fail;
++    }
++    Print (L"DARWINBOOT: window head=0x%lx usable=0x%lx excluded ranges=%lu of %lu\n",
++           (UINT64)HeadSize, Args->MemorySizeActual, (UINT64)ExcludedCount, (UINT64)ExcludedCapacity);
++    for (Index = 0; Index < ExcludedCount; Index++) {
++      Print (L"DARWINBOOT: excluded 0x%lx + 0x%lx\n",
++             DarwinRangeBase (Excluded, Index), DarwinRangeSize (Excluded, Index));
++    }
++  }
+   Print (L"DARWINBOOT: ARM64 va=0x%lx pa=0x%lx args=0x%lx entry=0x%lx owned=0x%lx\n",
+          Args->VirtualBase, Address, ArgsAddress, KernelAddress + Kernel.Entry - Kernel.Base, (UINT64)WindowSize);
+   Print (L"DARWINBOOT: video base=0x%lx display=%lu row=%lu width=%lu height=%lu depth=%lu\n",
+@@ -867,6 +1066,9 @@ Reload:
+   DEBUG ((DEBUG_ERROR, "ID_AA64PFR0_EL1  0x%lx\n", READ_SYSREG (id_aa64pfr0_el1)));
+   DEBUG ((DEBUG_ERROR, "\nExiting boot services. A green bar across the top\nmarks the loader handoff before the kernel branch.\n"));
+   if (RootStage && RootStage->WaitForHost) {
++    if ((Excluded != NULL) && (ExcludedCount != 0)) {
++      FlushUsable (Address, WindowSize, HeadSize, Excluded, ExcludedCount);
++    }
+     Status=DarwinResidentRun(RootStage,ArgsAddress,KernelAddress+Kernel.Entry-Kernel.Base,
+         Address,WindowSize,Video[0],Video[2]*Video[4],Map,MapSize,Stride);
+     FreePool(Map); Map=NULL;
+@@ -883,8 +1085,16 @@ Reload:
+       if (Attempt == 0) { goto Fail; }
+       CpuDeadLoop ();
+     }
++    if ((Excluded != NULL) &&
++        !DescribeWindow (Map, MapSize, Stride, Address, WindowSize, HeadSize, Excluded, ExcludedCapacity, Args, &ExcludedCount)) {
++      if (Attempt == 0) { Status = EFI_LOAD_ERROR; goto Fail; }
++      CpuDeadLoop ();
++    }
+     Status = gBS->ExitBootServices (mImage, Key);
+     if (!EFI_ERROR (Status)) {
++      if ((Excluded != NULL) && (ExcludedCount != 0)) {
++        FlushUsable (Address, WindowSize, HeadSize, Excluded, ExcludedCount);
++      }
+       DarwinEnter (ArgsAddress, KernelAddress + Kernel.Entry - Kernel.Base, Address, Used, Video[0], Video[2] * Video[4]);
+       CpuDeadLoop ();
+     }
+@@ -901,7 +1111,7 @@ Fail:
+   if (Policies != NULL) { FreePool (Policies); }
+   if (TreePath != NULL) { FreePool (TreePath); }
+   if (Map != NULL) { FreePool (Map); }
+-  if ((Address != 0) && (RootStage == NULL)) { gBS->FreePages (Address, EFI_SIZE_TO_PAGES (WindowSize)); }
++  if ((Address != 0) && (Allocated != 0)) { gBS->FreePages (Address, EFI_SIZE_TO_PAGES (Allocated)); }
+   Print (L"DARWINBOOT: boot refused: %r; firmware retained\n", Status);
+   return Status;
+ }
+diff --git a/DarwinBootPkg/Driver/Entry.S b/DarwinBootPkg/Driver/Entry.S
+index 59f212dbbab6db61abb478f3f2cc9041aaa6788c..d01b7b772d6c7c6777455c8bd638d9e7068b4754 100644
+--- a/DarwinBootPkg/Driver/Entry.S
++++ b/DarwinBootPkg/Driver/Entry.S
+@@ -5,6 +5,25 @@ ASM_FUNC(DarwinCurrentEl)
+   mrs x0, CurrentEL
+   ret
+ 
++// x0=PA, x1=size: write back and drop the data cache lines of a mapped range.
++ASM_FUNC(DarwinFlush)
++  cbz x1, 2f
++  add x1, x0, x1
++  mrs x2, ctr_el0
++  ubfx x2, x2, #16, #4
++  mov x3, #4
++  lsl x2, x3, x2
++  sub x3, x2, #1
++  bic x0, x0, x3
++1:
++  dc civac, x0
++  add x0, x0, x2
++  cmp x0, x1
++  b.lo 1b
++  dsb sy
++2:
++  ret
++
+ // x0=boot_args PA, x1=entry PA, x2=loaded PA, x3=loaded size, x4=frame buffer
+ // PA (0 for none), x5=its size in bytes. EL1 only.
+ ASM_FUNC(DarwinEnter)
+diff --git a/DarwinBootPkg/Driver/MemoryWindow.h b/DarwinBootPkg/Driver/MemoryWindow.h
+index bc3feedf017f507c067b073ffa8be664c1764f05..722c3ffc7d3105f2d0d3b136e7d5604b0237cd8a 100644
+--- a/DarwinBootPkg/Driver/MemoryWindow.h
++++ b/DarwinBootPkg/Driver/MemoryWindow.h
+@@ -231,7 +231,7 @@ DarwinWindowExclusions (
+ // nothing of the firmware uses it, while loader and boot services memory may still hold what the hand-off reads.
+ // Returns the number of ranges and their bytes.
+ STATIC
+-UINTN
++__attribute__((unused)) UINTN
+ DarwinOutsideRanges (
+   CONST VOID  *Map,
+   UINTN       MapSize,
+diff --git a/DarwinBootPkg/Driver/WindowSize.h b/DarwinBootPkg/Driver/WindowSize.h
+index 055549ac56cff967af312c907103771902db5774..7e722e333f83acf1e9c2ebcc0648f2dea81c718c 100644
+--- a/DarwinBootPkg/Driver/WindowSize.h
++++ b/DarwinBootPkg/Driver/WindowSize.h
+@@ -4,6 +4,6 @@
+ // Allocation still requires one real conventional-memory run. This is a
+ // parser bound, never a declaration of available RAM or an allocation fallback.
+ static inline int DarwinWindowSizeValid(unsigned long long size) {
+-  return size >= 0x10000000ULL && size <= 0x200000000ULL && !(size & 0x1fffffULL);
++  return size >= 0x10000000ULL && size <= 0x400000000ULL && !(size & 0x1fffffULL);
+ }
+ #endif
+diff --git a/Test/make-fixtures.py b/Test/make-fixtures.py
+old mode 100755
+new mode 100644
+diff --git a/Test/window-size.c b/Test/window-size.c
+index 12b98ecb84febacc0716c292b648043d565efddf..8b7e82c20ec824c69939fb6db1e79556a41eb909 100644
+--- a/Test/window-size.c
++++ b/Test/window-size.c
+@@ -2,8 +2,8 @@
+ #include <assert.h>
+ #include "../DarwinBootPkg/Driver/WindowSize.h"
+ int main(void) {
+- const unsigned long long yes[]={0x10000000ULL,0xe0000000ULL,0x100000000ULL,0x130000000ULL,0x200000000ULL};
+- const unsigned long long no[]={0,0xfffffffULL,0x10000001ULL,0x130001000ULL,0x200200000ULL,~0ULL};
++ const unsigned long long yes[]={0x10000000ULL,0xe0000000ULL,0x100000000ULL,0x130000000ULL,0x200000000ULL,0x400000000ULL};
++ const unsigned long long no[]={0,0xfffffffULL,0x10000001ULL,0x130001000ULL,0x200200000ULL,0x400200000ULL,~0ULL};
+  for(unsigned i=0;i<sizeof(yes)/sizeof(yes[0]);++i)assert(DarwinWindowSizeValid(yes[i]));
+  for(unsigned i=0;i<sizeof(no)/sizeof(no[0]);++i)assert(!DarwinWindowSizeValid(no[i]));
+ }

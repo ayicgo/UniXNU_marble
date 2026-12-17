@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from uuid import UUID
 
 SCRIPTS = Path(__file__).resolve().parent
 DEVICE = SCRIPTS.parent
@@ -109,13 +110,27 @@ def compile_part(part, path, script, version, only):
     stamp.write_text(version + '\n')
 
 
-def build(name, only):
+def storage_profile(board):
+    from marble_package import file_digest
+    for path in (DEVICE / 'profiles').glob('marble-storage-22H384*.json'):
+        if file_digest(path) != board.get('storage_profile_sha256'):
+            continue
+        profile = json.loads(path.read_text())
+        if (profile['data_logical_bytes'] == board.get('data_logical_bytes')
+                and profile['data_volume_uuid'].upper() == board.get('data_uuid', '').upper()):
+            return path
+    raise SystemExit('请核对 inputs/board.json 中的 Data 容量、卷 UUID 和存储配置摘要')
+
+
+def build(name, only, usb_owner='firmware'):
     from clean_workspace import reserve_slot
+    from marble_package import file_digest
     if name in LINKS or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', name):
         raise SystemExit('请使用独立的候选名')
     slot = FINAL / name
     if slot.exists() or slot.is_symlink():
         raise SystemExit(f'候选已存在 {slot}')
+    profile = storage_profile(json.loads((INPUTS / 'board.json').read_text()))
     if not (OS_ROOT / 'usr/sbin/BlueTool').is_file():
         raise SystemExit(f'请挂载 22H384 N841OS 至 {OS_ROOT} 或设置 MARBLE_OS')
     os.environ['PATH'] = os.pathsep.join([str(PYTHON.parent), str(PYTHON.parents[2] / 'bin'),
@@ -137,14 +152,16 @@ def build(name, only):
         out = Path(tmp)
         run('pack_ios18_ufs', '--temporary', '--root', KERNEL, '--assets', out,
             '--images', INPUTS / 'storage_images.json', '--baseline', INPUTS,
+            '--storage-profile', profile,
             '--build-firmware', ROOT / 'uefi', '--kernel', KERNEL / 'kernel.fileset.macho',
             '--gpu-addon', GPU / 'metal.gpuaddon', '--haptics-runtime', ROOT / 'hal',
             '--bluetooth-runtime', ROOT / 'bluetooth',
-            '--video-firmware', ROOT / 'video-firmware', '--usb-owner', 'firmware', '--skip-setup')
+            '--video-firmware', ROOT / 'video-firmware', '--usb-owner', usb_owner, '--skip-setup')
         report = json.loads((out / REPORT).read_text())
         if (device, metal) != (revision(DEVICE), revision(METAL)):
             raise SystemExit('构建期间源码版本变化，请重新构建')
-        report.update(image=str(slot / IMAGE), build=f'marble {device}  NativeMetal {metal}')
+        report.update(image=str(slot / IMAGE), boot_sha256=file_digest(out / IMAGE),
+                      build=f'marble {device}  NativeMetal {metal}')
         ready = out / 'ready'
         ready.mkdir()
         for file in (IMAGE, 'kernel.macho'):
@@ -158,44 +175,117 @@ def build(name, only):
     print(slot / IMAGE)
 
 
-def fastboot_devices():
-    lines = subprocess.check_output(['fastboot', 'devices'], text=True, timeout=8).splitlines()
+def fastboot_devices(timeout=8):
+    lines = subprocess.check_output(['fastboot', 'devices'], text=True, timeout=timeout).splitlines()
     return [line.split()[0] for line in lines if line.strip()]
 
 
-def boot(slot):
-    devices = fastboot_devices()
-    if devices == ['marble']:
-        from root_control import RootUsb
-        usb = RootUsb(timeout_ms=5000)
+def fastboot_var(serial, key, timeout=4):
+    info = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key], stderr=subprocess.STDOUT,
+                                   text=True, timeout=timeout)
+    for line in info.splitlines():
+        if line.startswith(key + ':'):
+            return line.partition(':')[2].strip()
+    raise RuntimeError(f'Fastboot 缺少 {key} 响应')
+
+
+def bootloader(wait_for=None):
+    """Wait passively for an exact serial or request the existing RootStage reset once."""
+    if wait_for is not None and (wait_for == 'marble' or not re.fullmatch(r'[a-zA-Z0-9._-]+', wait_for)):
+        raise SystemExit('请填写引导加载器的硬件序列号')
+    deadline = time.monotonic() + 60 if wait_for else None
+
+    def remaining(limit):
+        if deadline is None:
+            return limit
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise SystemExit('等待引导加载器 Fastboot 超时')
+        return min(limit, left)
+
+    while True:
         try:
-            usb.command('reboot-bootloader')
-        finally:
-            usb.close()
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
-            time.sleep(0.5)
-            devices = fastboot_devices()
-            if devices and devices != ['marble']:
-                break
-    if len(devices) != 1 or devices == ['marble']:
-        raise SystemExit('请连接一台处于引导加载器 Fastboot 模式的 marble')
-    cmd = ['fastboot', '-s', devices[0]]
-    info = subprocess.check_output([*cmd, 'getvar', 'product'], stderr=subprocess.STDOUT,
-                                   text=True, timeout=8)
-    if not re.search(r'^product:\s*marble\s*$', info, re.M):
-        raise SystemExit('目标设备型号与 marble 不符')
+            devices = fastboot_devices(remaining(8))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if deadline is None:
+                raise
+            devices = []
+        if deadline is None and devices == ['marble']:
+            from root_control import RootUsb
+            usb = RootUsb(timeout_ms=5000)
+            try:
+                usb.command('reboot-bootloader')
+            finally:
+                usb.close()
+            deadline = time.monotonic() + 30
+        # Never send a reboot while waiting for a specific bootloader. A
+        # transient RootStage can be the new image's preboot USB interface.
+        if wait_for and devices.count(wait_for) > 1:
+            raise SystemExit('检测到重复的 Fastboot 序列号')
+        serial = wait_for if wait_for in devices else None
+        if not wait_for and len(devices) == 1 and devices[0] != 'marble':
+            serial = devices[0]
+        if serial:
+            try:
+                if fastboot_var(serial, 'product', remaining(4)) != 'marble':
+                    raise SystemExit('目标设备型号与 marble 不符')
+                if fastboot_var(serial, 'is-userspace', remaining(4)) != 'no':
+                    raise SystemExit('临时启动需要引导加载器 Fastboot，当前为 fastbootd 或未知状态')
+                return serial
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, RuntimeError):
+                if deadline is None:
+                    raise
+        if deadline is None:
+            raise SystemExit('请检查目标手机的引导加载器 Fastboot 连接')
+        time.sleep(remaining(0.5))
+
+
+def boot(slot, wait_for=None):
+    report = json.loads((slot / REPORT).read_text())
+    if 'boot_sha256' in report:
+        from marble_package import file_digest
+        if file_digest(slot / IMAGE) != report['boot_sha256']:
+            raise SystemExit('镜像摘要与清单冲突，已取消启动')
+    settings = INPUTS / 'board.json'
+    if settings.is_file():
+        board = json.loads(settings.read_text())
+        if (report.get('data_logical_bytes') != board['data_logical_bytes']
+                or report.get('data_uuid', '').upper() != board['data_uuid'].upper()):
+            raise SystemExit('候选与本机 Data 配置冲突，请核对容量和卷 UUID')
+    serial = bootloader(wait_for)
+    cmd = ['fastboot', '-s', serial]
     subprocess.run([*cmd, 'boot', slot / IMAGE], check=True, timeout=60)
     point('last-boot', slot)
 
 
-def verify_kernel(kernel, memory):
-    # kernel_symbols loads the matching fileset reader.
+def kernel_identity(kernel):
+    if 'kc_image' not in sys.modules:
+        sys.path.insert(0, str(DEVICE / 'ios18/sources/XnuPrelink'))
     from kc_image import Image
     collection = Image(kernel.read_bytes())
     native = Image(collection.data, collection.entries['com.apple.kernel'][1])
     offset = native.command(0x1b)[0] + 8  # LC_UUID
-    if memory.read(native.base + offset - native.at, 16) != native.data[offset:offset + 16]:
+    return native.base + offset - native.at, UUID(bytes=bytes(native.data[offset:offset + 16]))
+
+
+def verify_package(slot, baseline=None):
+    from marble_package import verify, inventory, compare
+    report = json.loads((slot / REPORT).read_text())
+    result = verify(slot, IMAGE, report)
+    result['kernel_uuid'] = str(kernel_identity(slot / CONFIG['kernel'])[1])
+    if baseline:
+        previous = json.loads((baseline / REPORT).read_text())
+        verify(baseline, IMAGE, previous)
+        result.update(against=baseline.name,
+                      kernel_changed=report['kernel_sha256'] != previous['kernel_sha256'],
+                      owner_trust_cache_changed=report['owner_trust_cache_sha256'] != previous['owner_trust_cache_sha256'],
+                      addon=compare(inventory(baseline / 'runtime.gpuaddon'), inventory(slot / 'runtime.gpuaddon')))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def verify_kernel(kernel, memory):
+    address, identity = kernel_identity(kernel)
+    if memory.read(address, 16) != identity.bytes:
         raise SystemExit('运行中的内核与所选候选不匹配，请核对启动版本')
 
 
@@ -222,30 +312,41 @@ def inspect(slot, log=False):
         names = {p['name'] for p in procs if p['state'] != 5}
         if not {'SpringBoard', 'backboardd'} <= names:
             return '等待 SpringBoard 和 backboardd'
-        result = 'SpringBoard 和 backboardd 已运行'
-        print(slot.name, result)
-        report = json.loads((slot / REPORT).read_text())
-        report['result'] = result
-        tmp = slot / '.result'
-        tmp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
-        tmp.replace(slot / REPORT)
-        point('current', slot)
     finally:
         usb.close()
 
 
 def check_boot(slot):
+    report = json.loads((slot / REPORT).read_text())
+    native = report.get('usb_owner') == 'kernel'
+    if native:
+        from marble_debug import board_udid, check_native
+        udid = board_udid(INPUTS)
+        _, identity = kernel_identity(slot / CONFIG['kernel'])
     link = ROOT / 'last-boot'
     age = time.time() - link.lstat().st_mtime if link.is_symlink() else 75
     deadline = time.monotonic() + max(0, 75 - max(0, age))
     previous = None
     while True:
         message = '等待 RootStage 连接'
-        if fastboot_devices() == ['marble']:
+        if native:
+            try:
+                message = check_native(udid, identity, len(report['enabled_cpu_affinities']))
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                message = '等待 Apple 设备列表'
+        elif fastboot_devices() == ['marble']:
             message = inspect(slot)
-            if message is None:
-                return
+        if message is None:
+            report['result'] = 'SpringBoard 和 backboardd 已运行'
+            tmp = slot / '.result'
+            tmp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+            tmp.replace(slot / REPORT)
+            point('current', slot)
+            print(slot.name, report['result'])
+            return
         if time.monotonic() >= deadline:
+            if native:
+                raise SystemExit(message + '，可用 ./marble debug probe 排查连接和启动状态')
             raise SystemExit(message + '，可用 ./marble log 排查启动情况')
         if message != previous:
             print(message, flush=True)
@@ -260,24 +361,74 @@ def main():
     b = sub.add_parser('build')
     b.add_argument('name', nargs='?', default=time.strftime('%Y%m%d-%H%M%S'))
     b.add_argument('--only', choices=('kernel', 'metal', 'pack'), default='all')
-    sub.add_parser('boot').add_argument('name', nargs='?', default='current')
+    b.add_argument('--usb-owner', choices=('firmware', 'kernel'), default='firmware',
+                   help='firmware 运行七核 RootStage，kernel 运行八核 Apple USB')
+    verify = sub.add_parser('verify', help='离线核对临时镜像、启动参数、内核和运行插件')
+    verify.add_argument('name', nargs='?', default='latest')
+    verify.add_argument('--against', metavar='NAME', help='与另一份候选比较可复用文件')
+    boot_parser = sub.add_parser('boot')
+    boot_parser.add_argument('name', nargs='?', default='current')
+    boot_parser.add_argument('--wait-for', metavar='SERIAL', help='等待指定序列号进入引导加载器，最长 60 秒')
+    sub.add_parser('fastboot', help='从 RootStage 返回引导加载器并检查 Fastboot')
+    suspend = sub.add_parser('sleep', help='核对八核启动会话并请求手机休眠，连接可能中断')
+    suspend.add_argument('--via', choices=('auto', 'usb', 'wifi'), default='auto')
     sub.add_parser('check')
     sub.add_parser('log')
+    d = sub.add_parser('debug', help='查看连接、检查进程、接收和归档 Apple 系统日志')
+    d.add_argument('task', nargs='?', choices=('status', 'probe', 'follow', 'archive'), default='status')
+    d.add_argument('--via', choices=('auto', 'usb', 'wifi'), default='auto')
+    d.add_argument('--kernel', action='store_true', help='筛选内核消息')
+    d.add_argument('--seconds', type=int, default=0, help='跟踪时长或归档回溯秒数，默认持续跟踪或回溯 120 秒')
+    d.add_argument('--output', type=Path, help='接收日志归档的新文件路径')
     args = parser.parse_args()
     if args.action in (None, 'status'):
         return status()
-    if PERSISTENT:
-        raise SystemExit('当前工作区为 persistent-ufs 布局：./marble 仅提供 status；构建/打包/安装见 docs/IOS18-PORT.md 与 scripts/pack_ios18_ufs.py、scripts/install_ios18_ufs.py')
+    if PERSISTENT and args.action != 'debug':
+        raise SystemExit('当前工作区为 persistent-ufs 布局：./marble 仅提供 status 与只读 debug；构建/打包/安装见 docs/IOS18-PORT.md 与 scripts/pack_ios18_ufs.py、scripts/install_ios18_ufs.py')
+    if args.action == 'debug':
+        from marble_debug import debug
+        if args.task in ('follow', 'archive'):
+            import signal
+
+            # Unwind the capture context even when the terminal closes or
+            # a supervisor stops just the parent of idevicesyslog.
+            def stop_capture(signum, frame):
+                raise SystemExit(128 + signum)
+
+            for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+                signal.signal(signum, stop_capture)
+        return debug(args, INPUTS, fastboot_devices, fastboot_var)
     lock = Path(tempfile.gettempdir()) / 'marble-rootstage-observer.lock'
     with lock.open('a') as stream:
         fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.action == 'build':
-            return build(args.name, args.only)
+            return build(args.name, args.only, args.usb_owner)
+        if args.action == 'verify':
+            import struct
+            import zlib
+            try:
+                return verify_package(select(args.name), select(args.against) if args.against else None)
+            except (KeyError, struct.error, zlib.error, IndexError) as error:
+                raise SystemExit(f'临时镜像或清单字段异常，{error}') from error
         if args.action == 'boot':
-            return boot(select(args.name))
+            return boot(select(args.name), args.wait_for)
+        if args.action == 'fastboot':
+            bootloader()
+            print('marble 引导加载器 Fastboot 就绪')
+            return
         key = 'last-boot' if (ROOT / 'last-boot').is_symlink() else 'current'
         slot = select(key)
+        if args.action == 'sleep':
+            from marble_debug import board_udid, request_sleep
+            report = json.loads((slot / REPORT).read_text())
+            if report.get('usb_owner') != 'kernel':
+                raise SystemExit('休眠请求适用于启用 Apple USB 的八核候选')
+            _, identity = kernel_identity(slot / CONFIG['kernel'])
+            return request_sleep(board_udid(INPUTS), identity, len(report['enabled_cpu_affinities']), args.via)
         if args.action == 'log':
+            if (json.loads((slot / REPORT).read_text()).get('usb_owner') == 'kernel'
+                    and fastboot_devices() != ['marble']):
+                raise SystemExit('Apple 实时内核日志请用 ./marble debug follow --kernel，固件恢复后可用 ./marble log')
             return inspect(slot, log=True)
         check_boot(slot)
 

@@ -1625,3 +1625,29 @@ index 4c8058a686e721aec6414c3fdf16efae8239fa4f..9223893ae290ff8d18ed6ab009051371
      break;
    }
    }
+diff --git a/tools/fetch-sources.py b/tools/fetch-sources.py
+index b51d4e7be472a41cad93a7d2a364f9476fb49b31..3a9ca46680fa034b46d33b993775211d24d2b219 100644
+--- a/tools/fetch-sources.py
++++ b/tools/fetch-sources.py
+@@ -18,6 +18,18 @@ def git(directory, *arguments):
+ 
+ def resolve(name, source, check_only):
+     directory = ROOT / "deps" / name
++    offline = directory / ".unixnu-offline-source.json"
++    if offline.is_file():
++        identity = json.loads(offline.read_text())
++        if identity.get("revision") != source["commit"]:
++            raise SystemExit(f"{name}: offline source expects {source['commit']}, found {identity.get('revision')}")
++        revision = identity["revision"]
++        missing = [path for path in source["required"] if not (directory / path).is_file()]
++        if missing:
++            raise SystemExit(f"{name}: missing offline source paths: {', '.join(missing)}")
++        hashes = {path: hashlib.sha256((directory / path).read_bytes()).hexdigest()
++                  for path in source["required"]}
++        return {"revision": revision, "files_sha256": hashes}
+     if not directory.exists():
+         if check_only:
+             raise SystemExit(f"missing source: {directory}")
+diff --git a/tools/fetch-sources.sh b/tools/fetch-sources.sh
+old mode 100755
+new mode 100644
