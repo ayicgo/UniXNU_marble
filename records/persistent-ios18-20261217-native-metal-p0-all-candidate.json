@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-17 14:26 CST",
+  "candidate": "p0-all",
+  "status": "device-verified-partial-cameracaptured-crash-loop-open",
+  "current_truth_remains": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets",
+  "candidate_dir": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all",
+  "sources": {
+    "UniXNU_marble": {
+      "head": "a2771cfb3273f4b7a9e4d7859c95542a138ca628",
+      "uncommitted": [
+        "package/MarbleSystemOS.c",
+        "scripts/marble.py",
+        "scripts/pack_ios18_ufs.py",
+        "ios18/source/scripts/rust-pac-rewrite.py",
+        "ios18/source/scripts/test-rust-pac-rewrite.py"
+      ],
+      "pac_rewrite_sha256": "80e375d50fc85c5c07b0cd69c91d9d7bee99829e678752309445985703c6a9f9",
+      "pac_test_sha256": "bb35d23d1373764459cae6b76f0192ceb2e0b919cea3af0588d8075ca264c412"
+    },
+    "NativeMetal": {
+      "worktree": "/Volumes/Untitled/marble/FOX/work/upstream/NativeMetal",
+      "head": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+      "branch": "port/marble-a725-ios18",
+      "frontend_source_sha256": "3a8235b269d69accdec073c9b0f200e5ff4d53a510a4031c4ea3bb5b90d2cd29",
+      "ffi_source_sha256": "bd2562256bc87512ad52708fafff69f4a39d6fa3220e71790c3f7df83c54e27e",
+      "uncommitted_changes": [
+        "objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm",
+        "rust/native-metal-v2-ffi/src/lib.rs"
+      ]
+    }
+  },
+  "fixes": {
+    "P0-1 MercuryPosterExtension SIGSEGV": {
+      "approach": "Adopt official UniXNU c5e4924 branch-target-audited rust-pac-rewrite.py; preserve function-local jump-table br; route only cross-function tail-call br through _nmb_pac_call_xN; fail-closed audit and official unit test added",
+      "static_evidence": {
+        "pac_audit": "PASS: Rust indirect branches routed through PAC trampolines: 603 blr, 55 br (tail-calls), 52 jump-table br preserved (15 objects; audit=52 jt / 55 br / 603 blr)",
+        "final_disassembly": "/tmp/nm_p0_all.dis; CommandPlan::append_from at 0x269e0c uses direct br x13 at 0x26a4f0 with ldrb w14,[x16,x12]; no _nmb_pac_call_x13 inside function; no _nmb_pac_jump trampolines",
+        "pac_unit_test": "python3 ios18/source/scripts/test-rust-pac-rewrite.py -> PASS all rust-pac-rewrite.py unit tests"
+      }
+    },
+    "P0-2 cameracaptured 540/543 newRenderPSO loop": {
+      "approach": "Map 540->RGBA8Unorm / 543->RGB10A2Unorm single-plane proxy in ffi; render-target YCbCr 540/543 IOSurface with writable/Unknown usage uses seed-tracked RGBA8/RGB10A2 shadow BO; upload converts two-plane YCbCr to proxy; post-retire writeback converts proxy back to two-plane YCbCr under IOSurface RW lock and cache scope; strict read-only usage keeps existing hardware TPL1 sampling path",
+      "tests": {
+        "ffi_unit_test": "cargo +1.98.0 test -p native-metal-v2-ffi --lib ffi_maps_rgb420_2p_formats_to_single_plane_proxies -> 1 passed; 0 failed",
+        "host_conversion_test": "/tmp/test_ycbcr_conv -> PASS all 24 cases (mode 1..4 x matrix 0..2 x RGBA8/RGB10A2); writeback chroma clamp bug fixed before test; RGBA8 mean err ~2.3-2.5/max 7-10, RGB10A2 mean ~9.1-10.2/max 28-40 due existing 8-bit upload precision",
+        "known_risks": [
+          "desc.usage Unknown on 540/543 IOSurface routes to writable shadow",
+          "plain non-IOSurface 540/543 textures map to proxies too via ffi",
+          "RGB10A2 upload still uses 8-bit YCbCr->RGB precision",
+          "cameracaptured may hit further unsupported Metal features"
+        ]
+      }
+    },
+    "P0-3 lock-screen ~6s powerstate 0": {
+      "status": "behavior-confirmed-open; no code change in this candidate",
+      "finding": "Clean timing test on p0-all: lock screen no-input powerstate 1->0 at 6.271 s and 6.479 s; unlocked home stayed awake 25.47 s with zero powerstate events, and final unlocked home stayed awake ~64.4 s (1458.566->1523.013) before sleep. The ~6 s sleep reproduces only on lock screen; whether this is normal Face ID-class lock-screen idle policy remains open. No power code change in p0-all."
+    }
+  },
+  "artifacts": {
+    "marble_persistent_boot.img": {
+      "bytes": 48439296,
+      "sha256": "15cc4a3770778332eb20af0bafc363ea6c600437599fcce381879f25d866cc99"
+    },
+    "firmware.bin": {
+      "bytes": 48424957,
+      "sha256": "280bd32b1e83c2d5b2ca293d7fdac2195ba62e43469cc64c966b2a5b7347ccf1"
+    },
+    "KernelSeed.bin": {
+      "bytes": 73256960,
+      "sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9"
+    },
+    "root_manifest.bin": {
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "merged.gpuaddon": {
+      "bytes": 46325824,
+      "sha256": "a5eb1a6962afc9651bd364d79660a2007277cf2c7df04213fe0c7b79e8b67384",
+      "entries": 621
+    },
+    "persistent-boot.json": {
+      "bytes": 3853,
+      "sha256": "53f2048e365c3ddc354b249897562cb9c8f90927b2c8ccdd8699ae28d1c30552",
+      "boot_args_len": 710,
+      "usb_owner": "firmware",
+      "enabled_cpu_affinities": [
+        0,
+        512,
+        768,
+        1024,
+        1280,
+        1536,
+        1792
+      ],
+      "data_logical_bytes": 137438953472,
+      "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+    },
+    "kernel.macho": {
+      "bytes": 60882944,
+      "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+    },
+    "volume.img": {
+      "bytes": 51380224,
+      "sha256": "a4f568660c761b9bce27f0d07e0a779867b38ecb48ac26fb5b42a520e8d0c3c1"
+    },
+    "kernel.macho.trustcache": {
+      "bytes": 81024,
+      "sha256": "8e34f2b5ffea7b03c46cabd589565555d59c8c3d03dc75842ec69c3942ebc35b"
+    },
+    "metal.gpuaddon": {
+      "bytes": 40035760,
+      "sha256": "9dbd57a0b96a6c608ac7af11c6aea006cb415fb0db00d2690b15a2b5c0d8bfea",
+      "entries": 115,
+      "contains_wallpaper_event_timing_from_fix2": true
+    },
+    "userspace.json": {
+      "bytes": 2449,
+      "sha256": "a1bd8b990287046fda9c0d0b62f71e1e14f805f2b62a889f9496909b20e16242"
+    },
+    "NativeAdrenoMetal": {
+      "bytes": 9358944,
+      "sha256": "c7440128fe193622ec4c22e305068d4b706a2a544ca9a6063f1c3887580be518",
+      "cdhash": "c95fcfdab126eeeb0aa59f425dc9d5b1e3c029d8"
+    },
+    "MarblePhoneUI.dylib": {
+      "bytes": 97840,
+      "sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4",
+      "cdhash": "03a1986e6cdf3b1d2dd983fc3787b605399791d9"
+    },
+    "owner.trustcache": {
+      "bytes": 72,
+      "sha256": "60728d422a5688f029b8a57526687ee592107a3aae1cc80a93f03509a210a486"
+    }
+  },
+  "packaging": {
+    "pack_log": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all/pack.log",
+    "build_log": "/tmp/build_p0_all.log",
+    "candidate_state": "assets prepared under p0-all/persistent/assets; installed to boot_b and device-verified partial (2026-12-17 16:05 CST); current remains fix2"
+  },
+  "verification": {
+    "host_static": [
+      "git diff --check clean for NativeMetal and UniXNU_marble",
+      "build_ios18_native_metal.py succeeded with PAC audit PASS",
+      "ffi cargo test selected passed",
+      "cargo +1.98.0 test -p native-metal-v2-ffi --lib -> 42 passed; 0 failed",
+      "cargo +1.98.0 test --workspace -> ok",
+      "python3 tools/verify_schemas.py -> PASS: All cross-language schema contract checks green",
+      "24-case host YCbCr conversion test passed",
+      "PAC unit tests passed",
+      "final binary disassembly checked direct jump-table br preserved"
+    ],
+    "device": "device-verified partial on 2026-12-17 16:05 CST: screen UI and 16 GiB pass; P0-1 pass (0 MercuryPosterExtension exits); P0-2 newRenderPSO 540/543 eliminated (0 lines) but cameracaptured still crashes namespace=0 code=0x100 (292 times, median 5.59 s) with next error color attachment texture is GPU read-only; P0-3 lock-screen 6.3-6.5 s sleep reproduced but home idle >25 s (final ~64.4 s until sleep). Current remains fix2; see device_verification and records/persistent-ios18-20261217-native-metal-p0-all.json.",
+    "pending": [
+      "fix next cameracaptured error: driver error -1 color attachment texture is GPU read-only (audit usage/view inheritance vs 540/543 YCbCr render-target shadow routing) and re-verify no crash loop",
+      "confirm whether lock-screen ~6 s idle sleep is expected Face ID-class lock-screen policy or needs power-management adjustment",
+      "verify Wi-Fi/Bluetooth/audio/haptics/video/camera peripherals on device",
+      "only after cameracaptured crash loop is resolved and full pass criteria are met, promote p0-all into docs/build-manifest.json, docs/verification-index.md current, CURRENT.json and installation copy"
+    ]
+  },
+  "device_verification": {
+    "date": "2026-12-17 16:05 CST",
+    "result": "partial-pass-open-issues; current remains fix2",
+    "record": "records/persistent-ios18-20261217-native-metal-p0-all.json",
+    "install_record": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all/persistent/install-backup/installation.json",
+    "install_summary": {
+      "boot_slot": "b",
+      "slot_marked_successful": true,
+      "boot_image_sha256": "15cc4a3770778332eb20af0bafc363ea6c600437599fcce381879f25d866cc99",
+      "kernel_sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+      "kernel_window_sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9"
+    },
+    "screenshots": {
+      "lock": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-lock.png",
+        "sha256": "c3265286caca7f9a1e712ac06581313f0cdc443ce4ad148db95608fb72788e19"
+      },
+      "lock_cycle_A": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-lock-A.png",
+        "sha256": "b0fa219e4e956ec0f97fb126e4b312c70be37f90c2540cb41f1475da06528163"
+      },
+      "home": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-home.png",
+        "sha256": "c3a9d728292739360ef4c7a5a6f5233d48a941db12433555c5e5647818ad94ba"
+      },
+      "home_final": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-home-final.png",
+        "sha256": "5da9f4af684561146835d99e14f5db7451b879ebfd1e8b9ca8aae5d3c4740e29"
+      }
+    },
+    "evidence": {
+      "summary_json": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-evidence.json",
+        "sha256": "289e48b9553142ee8138a3d6a6ee3a7664cb14b82d2a7bd2a4e69c8d3a8516b1"
+      },
+      "timing_json": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-timing.json",
+        "sha256": "f49d53af26dcc7d2bc62a2bdf8058d14a28ecfab7e6b9ee682703f1dcace60b6"
+      },
+      "klog_gz": {
+        "path": "records/persistent-ios18-20261217-native-metal-p0-all-klog.raw.gz",
+        "sha256": "6f9941422fc2bce9b00e48a00af92464e8a3da1d40b5813af9120b3404c294ed",
+        "uncompressed_bytes": 448856,
+        "uncompressed_sha256": "4755242c525d0cb2efcab168217bba000ca3bc6629ff203958c22941e754b7dc"
+      }
+    },
+    "checks": {
+      "screen_ui": "pass: lock and unlocked home screenshots normal; root_ui screen/tap/swipe/home/switcher/longpress/manual-lock usable",
+      "P0-1_MercuryPosterExtension": "pass: 0 exit lines in full msgbuf t=10.729512..1633.277131 s (313 UI exit lines total, 292 cameracaptured, MercuryPosterExtension 0; fix2 had 5 namespace=2 code=b); process pid 283 alive state 2; 10 AGXDeviceUserClient sandbox deny lines remain but nonfatal",
+      "P0-2_cameracaptured": "partial-open: 0 newRenderPSO lines and 0 unsupported color lines; 540/543 error eliminated. But cameracaptured still exits namespace=0 code=0x100 292 times (first 38.313117 s, last 1630.239826 s, median 5.59 s, mean 5.47 s). metal_rows next error: cameracaptur#1 driver error -1: color attachment texture is GPU read-only (NativeAdrenoMetalV2.mm ~27432 color attachment RO check). Remaining nonfatal driver errors: backboardd MTLBinaryArchive unsupported; cameracaptured precompiled Apple pipeline library unsupported.",
+      "memory_16GiB": "pass: _mem_size=0x400000000 (17179869184), _max_mem=_max_mem_actual=0x36fffc000 (14763933696), _page_size=0x1000 (4096)",
+      "P0-3_lock_screen_idle": "behavior-confirmed-open: lock screen no-input powerstate 1->0 deltas 6.271 s and 6.479 s; home idle 25.47 s with zero powerstate events; final unlocked home stayed awake ~64.4 s (1458.566->1523.013) before sleep; no power code change; whether short lock-screen idle is normal remains open",
+      "display_submit_snapshot": "captured 2026-12-17 16:05:01 CST: display transfers=4294 frames=20 retirements=4294 rejections=0 validation=5 ui_exit_count=313; submit failure lines=0; addon stage=5 status=0 files=621 written=1 failed=0"
+    },
+    "decision": "Not promoted: current remains fix2 (docs/build-manifest.json and CURRENT.json unchanged); device currently running p0-all in boot_b; fix2 recovery assets retained."
+  }
+}

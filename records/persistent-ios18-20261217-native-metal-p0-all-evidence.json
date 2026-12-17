@@ -1,0 +1,518 @@
+{
+  "captured_at": "2026-12-17 16:05:01 CST",
+  "phase": "kernel",
+  "memory": {
+    "_mem_size": 17179869184,
+    "_max_mem": 14763933696,
+    "_max_mem_actual": 14763933696,
+    "_page_size": 4096
+  },
+  "display": {
+    "transfers": 4294,
+    "frames": 20,
+    "retirements": 4294,
+    "rejections": 0,
+    "validation": 5,
+    "registered": 1,
+    "ui_exit_count": 313
+  },
+  "addon": {
+    "stage": 5,
+    "status": 0,
+    "files": 621,
+    "written": 1,
+    "failed": 0
+  },
+  "metal_diag": [
+    301,
+    0,
+    0,
+    294,
+    299,
+    1344,
+    1,
+    1,
+    303,
+    27436,
+    17,
+    0,
+    27737,
+    0,
+    0,
+    0,
+    0,
+    27436,
+    301,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "metal_rows": [
+    [
+      0,
+      "backboardd#0:driver error -5: MTLBinaryArchive is unsupported"
+    ],
+    [
+      38,
+      "cameracaptur#0:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+    ],
+    [
+      39,
+      "cameracaptur#1:driver error -1: color attachment texture is GPU read-only"
+    ],
+    [
+      40,
+      "cameracaptur#2:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+    ],
+    [
+      41,
+      "cameracaptur#3:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+    ]
+  ],
+  "klog": {
+    "bytes": 448856,
+    "lines": 1388,
+    "ts_min": 10.729512,
+    "ts_max": 1633.277131,
+    "exit_lines_total": 313,
+    "exit_counter": [
+      {
+        "name": "cameracaptured",
+        "namespace": 0,
+        "code": "100",
+        "count": 292
+      },
+      {
+        "name": "WeatherWidget",
+        "namespace": 20,
+        "code": "3e9",
+        "count": 3
+      },
+      {
+        "name": "xpcproxy",
+        "namespace": 0,
+        "code": "4e00",
+        "count": 2
+      },
+      {
+        "name": "launchd",
+        "namespace": 0,
+        "code": "1",
+        "count": 1
+      },
+      {
+        "name": "MSUEarlyBootTask",
+        "namespace": 0,
+        "code": "1",
+        "count": 1
+      },
+      {
+        "name": "sysstatuscheck",
+        "namespace": 0,
+        "code": "100",
+        "count": 1
+      },
+      {
+        "name": "prng_seedctl",
+        "namespace": 0,
+        "code": "c00",
+        "count": 1
+      },
+      {
+        "name": "IOMFB_FDR_Loader",
+        "namespace": 0,
+        "code": "100",
+        "count": 1
+      },
+      {
+        "name": "gamed",
+        "namespace": 2,
+        "code": "6",
+        "count": 1
+      },
+      {
+        "name": "HomeWidgetSingleAccessoryIntent",
+        "namespace": 0,
+        "code": "ffffff00",
+        "count": 1
+      },
+      {
+        "name": "mount_hfs",
+        "namespace": 0,
+        "code": "100",
+        "count": 1
+      },
+      {
+        "name": "ExperimentationExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "MetricsExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "PnROnDeviceWorker",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "DevicePropertiesExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "ODDIPoirotMetricsExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "AssetMetricsExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "ODDIMetricsExtension",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      },
+      {
+        "name": "RepackagingWorker",
+        "namespace": 15,
+        "code": "0",
+        "count": 1
+      }
+    ],
+    "mercury_exit_lines": 0,
+    "newRenderPSO_count": 0,
+    "unsupported_color_count": 0,
+    "gpu_read_only_count": 0,
+    "agx_device_user_client_lines": 10,
+    "submit_bad_pattern_count": 0,
+    "power_events": [
+      [
+        17.971488,
+        1
+      ],
+      [
+        41.388352,
+        0
+      ],
+      [
+        130.749568,
+        1
+      ],
+      [
+        137.045145,
+        0
+      ],
+      [
+        189.295119,
+        1
+      ],
+      [
+        197.122438,
+        0
+      ],
+      [
+        271.814418,
+        1
+      ],
+      [
+        336.554586,
+        0
+      ],
+      [
+        905.656927,
+        1
+      ],
+      [
+        914.003354,
+        0
+      ],
+      [
+        1320.102751,
+        1
+      ],
+      [
+        1389.130532,
+        0
+      ],
+      [
+        1399.735527,
+        1
+      ],
+      [
+        1441.283114,
+        0
+      ],
+      [
+        1442.635227,
+        1
+      ],
+      [
+        1448.90665,
+        0
+      ],
+      [
+        1449.865475,
+        1
+      ],
+      [
+        1456.344591,
+        0
+      ],
+      [
+        1458.56602,
+        1
+      ],
+      [
+        1523.012712,
+        0
+      ]
+    ],
+    "power_intervals": [
+      {
+        "from": [
+          17.971488,
+          1
+        ],
+        "to": [
+          41.388352,
+          0
+        ],
+        "delta_s": 23.417
+      },
+      {
+        "from": [
+          41.388352,
+          0
+        ],
+        "to": [
+          130.749568,
+          1
+        ],
+        "delta_s": 89.361
+      },
+      {
+        "from": [
+          130.749568,
+          1
+        ],
+        "to": [
+          137.045145,
+          0
+        ],
+        "delta_s": 6.296
+      },
+      {
+        "from": [
+          137.045145,
+          0
+        ],
+        "to": [
+          189.295119,
+          1
+        ],
+        "delta_s": 52.25
+      },
+      {
+        "from": [
+          189.295119,
+          1
+        ],
+        "to": [
+          197.122438,
+          0
+        ],
+        "delta_s": 7.827
+      },
+      {
+        "from": [
+          197.122438,
+          0
+        ],
+        "to": [
+          271.814418,
+          1
+        ],
+        "delta_s": 74.692
+      },
+      {
+        "from": [
+          271.814418,
+          1
+        ],
+        "to": [
+          336.554586,
+          0
+        ],
+        "delta_s": 64.74
+      },
+      {
+        "from": [
+          336.554586,
+          0
+        ],
+        "to": [
+          905.656927,
+          1
+        ],
+        "delta_s": 569.102
+      },
+      {
+        "from": [
+          905.656927,
+          1
+        ],
+        "to": [
+          914.003354,
+          0
+        ],
+        "delta_s": 8.346
+      },
+      {
+        "from": [
+          914.003354,
+          0
+        ],
+        "to": [
+          1320.102751,
+          1
+        ],
+        "delta_s": 406.099
+      },
+      {
+        "from": [
+          1320.102751,
+          1
+        ],
+        "to": [
+          1389.130532,
+          0
+        ],
+        "delta_s": 69.028
+      },
+      {
+        "from": [
+          1389.130532,
+          0
+        ],
+        "to": [
+          1399.735527,
+          1
+        ],
+        "delta_s": 10.605
+      },
+      {
+        "from": [
+          1399.735527,
+          1
+        ],
+        "to": [
+          1441.283114,
+          0
+        ],
+        "delta_s": 41.548
+      },
+      {
+        "from": [
+          1441.283114,
+          0
+        ],
+        "to": [
+          1442.635227,
+          1
+        ],
+        "delta_s": 1.352
+      },
+      {
+        "from": [
+          1442.635227,
+          1
+        ],
+        "to": [
+          1448.90665,
+          0
+        ],
+        "delta_s": 6.271
+      },
+      {
+        "from": [
+          1448.90665,
+          0
+        ],
+        "to": [
+          1449.865475,
+          1
+        ],
+        "delta_s": 0.959
+      },
+      {
+        "from": [
+          1449.865475,
+          1
+        ],
+        "to": [
+          1456.344591,
+          0
+        ],
+        "delta_s": 6.479
+      },
+      {
+        "from": [
+          1456.344591,
+          0
+        ],
+        "to": [
+          1458.56602,
+          1
+        ],
+        "delta_s": 2.221
+      },
+      {
+        "from": [
+          1458.56602,
+          1
+        ],
+        "to": [
+          1523.012712,
+          0
+        ],
+        "delta_s": 64.447
+      }
+    ]
+  },
+  "log_markers": {
+    "addon_mount": [
+      "[   12.076148]: MarbleMetal: addon files=621 written=1 reused=620 failed=0 mount=5/0"
+    ],
+    "gpu_publish": [
+      "[   11.314592]: MarbleGPU: Adreno 725 Metal accelerator published chip=7030002"
+    ],
+    "metal_init": [
+      "[   11.314594]: MarbleGPU: native Metal initialization result=0"
+    ],
+    "display_transfer1": [
+      "[   36.371852]: MarbleDisplay: transfer 1 status 0 bytes 10368000"
+    ]
+  }
+}

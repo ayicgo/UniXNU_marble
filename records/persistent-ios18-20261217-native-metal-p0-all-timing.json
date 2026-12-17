@@ -1,0 +1,75 @@
+{
+  "home_idle": {
+    "elapsed_s_after_home_screenshot": 25.47,
+    "new_power_events": [],
+    "home_screenshot_mean": 148.03
+  },
+  "lock_cycle_A": {
+    "wake_kernel_ts": 1442.635227,
+    "sleep_kernel_ts": 1448.90665,
+    "delta_s": 6.271,
+    "host_poll_elapsed_s": 1.33
+  },
+  "lock_cycle_B": {
+    "wake_kernel_ts": 1449.865475,
+    "sleep_kernel_ts": 1456.344591,
+    "delta_s": 6.479,
+    "host_poll_elapsed_s": 6.64
+  },
+  "final_counters": {
+    "ui_exit_count": 282,
+    "transfers": 3728,
+    "frames": 18,
+    "retirements": 3728
+  },
+  "power_events_tail": [
+    [
+      336.554586,
+      0
+    ],
+    [
+      905.656927,
+      1
+    ],
+    [
+      914.003354,
+      0
+    ],
+    [
+      1320.102751,
+      1
+    ],
+    [
+      1389.130532,
+      0
+    ],
+    [
+      1399.735527,
+      1
+    ],
+    [
+      1441.283114,
+      0
+    ],
+    [
+      1442.635227,
+      1
+    ],
+    [
+      1448.90665,
+      0
+    ],
+    [
+      1449.865475,
+      1
+    ],
+    [
+      1456.344591,
+      0
+    ],
+    [
+      1458.56602,
+      1
+    ]
+  ]
+}

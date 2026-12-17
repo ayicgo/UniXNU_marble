@@ -1,0 +1,325 @@
+{
+  "schema": "fox-marble-ios18/verification-record/v1",
+  "date": "2026-12-17",
+  "time_zone": "Asia/Shanghai",
+  "kind": "candidate-device-verified-partial",
+  "status": "persistent-ufs-native-metal-p0-all-partial-cameracaptured-crash-loop-open",
+  "candidate": "p0-all",
+  "candidate_record": "records/persistent-ios18-20261217-native-metal-p0-all-candidate.json",
+  "current_truth_remains": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115/persistent/assets",
+  "current_record": "records/persistent-ios18-20261217-native-metal-fix2.json",
+  "summary": "p0-all 持久化候选已安装到 boot_b 并完成真机上机验证（2026-12-17 15:37 安装，16:05 CST 最终快照），结论为部分通过、current 仍保持 fix2。通过项：屏幕/锁屏/主屏/触控正常；16 GiB 内存复核通过（_mem_size=0x400000000）；P0-1 通过，完整 msgbuf 10.73–1633.28 s 内 MercuryPosterExtension 退出 0 次且进程存活；P0-2 的 540/543 newRenderPSO/unsupported color 错误已消除（0 行）。未通过项：cameracaptured 仍以 namespace=0 code=0x100 崩溃循环（292 次，首 38.31 s 末 1630.24 s，中位间隔 5.59 s），metal_rows 下一处错误为 driver error -1: color attachment texture is GPU read-only；另有非致命 backboardd MTLBinaryArchive unsupported / precompiled Apple pipeline library unsupported。P0-3 行为复核：锁屏无交互两次 powerstate 1→0 分别为 6.271 s、6.479 s；解锁主屏空闲 25.47 s 无休眠，最终主屏空闲约 64.4 s 后才 powerstate 0，说明约 6 s 休眠仅出现在锁屏态，是否属 Face ID 锁屏正常策略仍待定论。因 P0-2 仍有阻塞性退出循环，未将 current 提升为 p0-all。",
+  "device": {
+    "codename": "marble",
+    "model": "Redmi Note 12 Turbo / POCO F5",
+    "soc": "SM7475-AB V53",
+    "ram": "16 GiB",
+    "arch": "arm64e",
+    "serial": "b8b252c5",
+    "os": "iOS 18.7.11 22H384",
+    "ui_identity": "iPhone16,2 / iPhone 15 Pro Max / D84 / generation 1602"
+  },
+  "variant": "firmware-resident-usb-persistent",
+  "sources": {
+    "UniXNU_marble": {
+      "head": "a2771cfb3273f4b7a9e4d7859c95542a138ca628",
+      "uncommitted": [
+        "docs/IOS18-PORT.md",
+        "docs/verification-index.md",
+        "package/MarbleSystemOS.c",
+        "scripts/marble.py",
+        "scripts/pack_ios18_ufs.py",
+        "ios18/source/scripts/rust-pac-rewrite.py",
+        "ios18/source/scripts/test-rust-pac-rewrite.py"
+      ],
+      "pac_rewrite_sha256": "80e375d50fc85c5c07b0cd69c91d9d7bee99829e678752309445985703c6a9f9",
+      "pac_test_sha256": "bb35d23d1373764459cae6b76f0192ceb2e0b919cea3af0588d8075ca264c412"
+    },
+    "NativeMetal": {
+      "worktree": "/Volumes/Untitled/marble/FOX/work/upstream/NativeMetal",
+      "head": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+      "branch": "port/marble-a725-ios18",
+      "frontend_source_sha256": "3a8235b269d69accdec073c9b0f200e5ff4d53a510a4031c4ea3bb5b90d2cd29",
+      "ffi_source_sha256": "bd2562256bc87512ad52708fafff69f4a39d6fa3220e71790c3f7df83c54e27e",
+      "uncommitted_changes": [
+        "objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm",
+        "rust/native-metal-v2-ffi/src/lib.rs"
+      ]
+    }
+  },
+  "boot": {
+    "candidate_dir": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all",
+    "image_path": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all/persistent/assets/marble_persistent_boot.img",
+    "image_bytes": 48439296,
+    "image_sha256": "15cc4a3770778332eb20af0bafc363ea6c600437599fcce381879f25d866cc99",
+    "kernel_sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+    "kernel_bytes": 60882944,
+    "kernel_window_sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9",
+    "kernel_window_bytes": 73256960,
+    "root_manifest_sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d",
+    "boot_slot": "b",
+    "slot_marked_successful": true,
+    "boot_a_unchanged": true,
+    "rtc_calibration": "000000000000000000000000000000000000000000000000",
+    "install_record": "outputs/UniXNU_marble/ios18-port/native-metal/p0-all/persistent/install-backup/installation.json",
+    "data_logical_bytes": 137438953472,
+    "data_offset": 12885929984,
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55",
+    "firmware_bin_bytes": 48424957,
+    "firmware_bin_sha256": "280bd32b1e83c2d5b2ca293d7fdac2195ba62e43469cc4c966b2a5b7347ccf1"
+  },
+  "artifacts": {
+    "gpu_addon_bytes": 40035760,
+    "gpu_addon_entries": 115,
+    "gpu_addon_sha256": "9dbd57a0b96a6c608ac7af11c6aea006cb415fb0db00d2690b15a2b5c0d8bfea",
+    "merged_gpuaddon_bytes": 46325824,
+    "merged_gpuaddon_entries": 621,
+    "merged_gpuaddon_sha256": "a5eb1a6962afc9651bd364d79660a2007277cf2c7df04213fe0c7b79e8b67384",
+    "persistent_boot_json_bytes": 3853,
+    "persistent_boot_json_sha256": "53f2048e365c3ddc354b249897562cb9c8f90927b2c8ccdd8699ae28d1c30552",
+    "userspace_json_bytes": 2449,
+    "userspace_json_sha256": "a1bd8b990287046fda9c0d0b62f71e1e14f805f2b62a889f9496909b20e16242",
+    "native_adreno_metal_bytes": 9358944,
+    "native_adreno_metal_sha256": "c7440128fe193622ec4c22e305068d4b706a2a544ca9a6063f1c3887580be518",
+    "bundle_cdhash": "c95fcfdab126eeeb0aa59f425dc9d5b1e3c029d8",
+    "phone_ui_dylib_bytes": 97840,
+    "phone_ui_dylib_sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4",
+    "phone_ui_cdhash": "03a1986e6cdf3b1d2dd983fc3787b605399791d9",
+    "owner_trustcache_bytes": 72,
+    "owner_trustcache_sha256": "60728d422a5688f029b8a57526687ee592107a3aae1cc80a93f03509a210a486"
+  },
+  "memory": {
+    "mem_size": 17179869184,
+    "mem_size_hex": "0x400000000",
+    "mem_size_gib": 16,
+    "max_mem": 14763933696,
+    "max_mem_hex": "0x36fffc000",
+    "max_mem_gib": 13.75,
+    "page_size": 4096,
+    "getvar_kernel_memory": "0000000800000000:0000000400000000",
+    "evidence": "p0-all 启动后 RootStage retained kernel symbols: _mem_size=17179869184 (0x400000000), _max_mem=_max_mem_actual=14763933696 (0x36fffc000), _page_size=4096 (0x1000); getvar:phase=kernel, getvar:features=runtime-usb,data-export,dirty-cache,zero-fill,memory-read,input-control,firmware-reboot,firmware-log"
+  },
+  "runtime": {
+    "snapshot": {
+      "captured_at": "2026-12-17 16:05:01 CST",
+      "klog_bytes": 448856,
+      "klog_lines": 1388,
+      "klog_ts_min": 10.729512,
+      "klog_ts_max": 1633.277131,
+      "phase": "kernel",
+      "display": {
+        "transfers": 4294,
+        "frames": 20,
+        "retirements": 4294,
+        "rejections": 0,
+        "validation": 5,
+        "registered": 1,
+        "ui_exit_count": 313
+      },
+      "addon": {
+        "stage": 5,
+        "status": 0,
+        "files": 621,
+        "written": 1,
+        "failed": 0
+      }
+    },
+    "boot_markers": [
+      "MarbleMetal: addon files=621 written=1 reused=620 failed=0 mount=5/0",
+      "MarbleGPU: Adreno 725 Metal accelerator published chip=7030002",
+      "MarbleGPU: native Metal initialization result=0",
+      "MarbleDisplay: transfer 1 status 0 bytes 10368000"
+    ],
+    "submit_failure_line_count": 0,
+    "ui_exits": {
+      "total_lines": 313,
+      "cameracaptured": {
+        "count": 292,
+        "namespace": 0,
+        "code": "0x100",
+        "first_ts": 38.313117,
+        "last_ts": 1630.239826,
+        "last_exit_age_before_log_end_s": 3.04,
+        "median_interval_s": 5.59,
+        "mean_interval_s": 5.47,
+        "min_interval_s": 0.19,
+        "max_interval_s": 17.63,
+        "pids_observed": "58..1177",
+        "pc_example": "1dd82810c (ASLR)"
+      },
+      "mercury_poster_extension_exit_lines": 0,
+      "mercury_poster_process_state": "alive pid 283 state 2 in 16:03 CST observe_ios18_boot --once --skip-threads process sample (326 processes total)",
+      "other_exit_counts": {
+        "WeatherWidget": 3,
+        "xpcproxy": 2,
+        "launchd": 1,
+        "MSUEarlyBootTask": 1,
+        "sysstatuscheck": 1,
+        "prng_seedctl": 1,
+        "IOMFB_FDR_Loader": 1,
+        "gamed": 1,
+        "HomeWidgetSingleAccessoryIntent": 1,
+        "mount_hfs": 1,
+        "ExperimentationExtension": 1,
+        "MetricsExtension": 1,
+        "PnROnDeviceWorker": 1,
+        "DevicePropertiesExtension": 1,
+        "ODDIPoirotMetricsExtension": 1,
+        "AssetMetricsExtension": 1,
+        "ODDIMetricsExtension": 1,
+        "RepackagingWorker": 1
+      },
+      "agx_device_user_client_sandbox_deny_lines": 10,
+      "agx_note": "MercuryPosterExtension 启动期仍出现 Sandbox deny(1) iokit-open-user-client AGXDeviceUserClient，但进程存活且无退出记录"
+    },
+    "metal": {
+      "newRenderPSO_log_lines": 0,
+      "unsupported_color_log_lines": 0,
+      "gpu_read_only_log_lines": 0,
+      "note": "newRenderPSO/unsupported color 在完整 klog 中 0 行；下一处错误通过 _native_adreno_metal_rows 读出（各进程去重后的 metal_rows，不写入 klog 文本）",
+      "diag_prefix22": [301, 0, 0, 294, 299, 1344, 1, 1, 303, 27436, 17, 0, 27737, 0, 0, 0, 0, 27436, 301, 1, 0, 0],
+      "rows": [
+        {
+          "index": 0,
+          "text": "backboardd#0:driver error -5: MTLBinaryArchive is unsupported"
+        },
+        {
+          "index": 38,
+          "text": "cameracaptur#0:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+        },
+        {
+          "index": 39,
+          "text": "cameracaptur#1:driver error -1: color attachment texture is GPU read-only"
+        },
+        {
+          "index": 40,
+          "text": "cameracaptur#2:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+        },
+        {
+          "index": 41,
+          "text": "cameracaptur#3:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+        }
+      ]
+    }
+  },
+  "power_timing": {
+    "home_idle_probe": {
+      "elapsed_s_after_home_screenshot": 25.47,
+      "new_power_events": [],
+      "home_screenshot_mean": 148.03
+    },
+    "lock_cycle_A": {
+      "wake_kernel_ts": 1442.635227,
+      "sleep_kernel_ts": 1448.90665,
+      "delta_s": 6.271
+    },
+    "lock_cycle_B": {
+      "wake_kernel_ts": 1449.865475,
+      "sleep_kernel_ts": 1456.344591,
+      "delta_s": 6.479
+    },
+    "final_home_idle_until_sleep": {
+      "wake_kernel_ts": 1458.56602,
+      "sleep_kernel_ts": 1523.012712,
+      "delta_s": 64.447,
+      "note": "最终唤醒后 swipe 解锁到主屏并截图，此后无任何输入；约 64.4 s 后才出现 powerstate 0，未出现锁屏的约 6 s 模式"
+    },
+    "interpretation": "清洁计时确认约 6.3–6.5 s 自动 powerstate 0 仅出现在未解锁锁屏态；主屏空闲 25 s 内无休眠且最终主屏保持约 64.4 s 才休眠。p0-all 未改电源代码；锁屏短空闲是否属 iPhone15 Pro Max/Face ID 类正常锁屏策略尚无最终定论，继续作为未决项记录，不宣称已修复。"
+  },
+  "screenshots": {
+    "lock": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-lock.png",
+      "sha256": "c3265286caca7f9a1e712ac06581313f0cdc443ce4ad148db95608fb72788e19",
+      "content": "锁屏：9:37、100% Charged、壁纸/时间/手势条正常"
+    },
+    "lock_cycle_A": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-lock-A.png",
+      "sha256": "b0fa219e4e956ec0f97fb126e4b312c70be37f90c2540cb41f1475da06528163"
+    },
+    "home": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-home.png",
+      "sha256": "c3a9d728292739360ef4c7a5a6f5233d48a941db12433555c5e5647818ad94ba",
+      "content": "解锁主屏：Weather/Calendar 组件、应用图标、Search、Dock 正常"
+    },
+    "home_final": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-home-final.png",
+      "sha256": "5da9f4af684561146835d99e14f5db7451b879ebfd1e8b9ca8aae5d3c4740e29"
+    }
+  },
+  "evidence": {
+    "evidence_json": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-evidence.json",
+      "bytes": 8626,
+      "sha256": "289e48b9553142ee8138a3d6a6ee3a7664cb14b82d2a7bd2a4e69c8d3a8516b1"
+    },
+    "timing_json": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-timing.json",
+      "bytes": 1054,
+      "sha256": "f49d53af26dcc7d2bc62a2bdf8058d14a28ecfab7e6b9ee682703f1dcace60b6"
+    },
+    "klog_gz": {
+      "path": "records/persistent-ios18-20261217-native-metal-p0-all-klog.raw.gz",
+      "bytes": 81136,
+      "sha256": "6f9941422fc2bce9b00e48a00af92464e8a3da1d40b5813af9120b3404c294ed",
+      "uncompressed_bytes": 448856,
+      "uncompressed_sha256": "4755242c525d0cb2efcab168217bba000ca3bc6629ff203958c22941e754b7dc"
+    },
+    "capture_note": "完整 capture_ios18_resident.py 仍因 channel.read_back() RuntimeError: no staged data 失败；本次以 observe_ios18_boot.py --once --skip-threads 与 RetainedKernel 符号读取/root_ui.py 完成取证。"
+  },
+  "checks": {
+    "screen_ui": {
+      "status": "pass",
+      "detail": "root_ui.py screen/tap/swipe/home/switcher/longpress/manual-lock 可用；锁屏与解锁主屏截图正常，无黑屏/花屏。"
+    },
+    "P0-1_MercuryPosterExtension": {
+      "status": "pass",
+      "detail": "完整 msgbuf 10.729512–1633.277131 s 中 MercuryPosterExtension 退出 0 行（fix2 为 5 次 namespace=2 code=b）；进程 pid 283 存活（state 2）。启动期仍有 10 行 AGXDeviceUserClient sandbox deny，但未导致退出。"
+    },
+    "P0-2_cameracaptured": {
+      "status": "partial-open",
+      "detail": "540/543 newRenderPSO 报错与 unsupported color 行均已消除（0 行）；但 cameracaptured 仍以 namespace=0 code=0x100 崩溃循环 292 次（约每 5.5 s）。下一处错误为 metal_rows cameracaptur#1: driver error -1: color attachment texture is GPU read-only，对应 NativeAdrenoMetalV2.mm 颜色附件校验（~27432 行：tex->_gpuReadOnly || tex->_isImmutableGpuRo）。_gpuReadOnly/_isImmutableGpuRo 由严格只读 usage 纹理设置并被 newTextureViewWithPixelFormat 等视图继承；540/543 YCbCr 目标路径当前仅在非严格 RO usage 时走可写 shadow（isTarget=YES 时 RO=NO）。尚需核对 cameracaptured 实际纹理 usage/view/target 路径以决定下一轮修复。其余 metal_rows 为非致命 driver error -5 回退（MTLBinaryArchive/precompiled Apple pipeline library unsupported）。"
+    },
+    "memory_16GiB": {
+      "status": "pass",
+      "detail": "_mem_size=0x400000000 (16 GiB)、_max_mem=_max_mem_actual=0x36fffc000 (13.75 GiB usable)、_page_size=0x1000；getvar:kernel-memory=0000000800000000:0000000400000000。"
+    },
+    "P0-3_lock_screen_idle": {
+      "status": "behavior-confirmed-open",
+      "detail": "锁屏无交互 powerstate 1→0 两次为 6.271 s / 6.479 s；主屏空闲 25.47 s 无 powerstate 0，最终主屏空闲约 64.4 s 后才休眠。p0-all 未改电源策略；锁屏短空闲是否正常仍未定论，继续记录为未决项而非修复通过项。"
+    },
+    "peripherals": {
+      "status": "unverified",
+      "detail": "Wi-Fi、蓝牙、音频、触觉、视频、相机尚未逐项回归。"
+    }
+  },
+  "known_issues": [
+    {
+      "component": "cameracaptured",
+      "status": "crash-loop-next-error",
+      "detail": "p0-all 已消除 540/543 newRenderPSO/unsupported color 错误，但完整日志 292 次退出 namespace=0 code=0x100（中位 5.59 s），metal_rows 下一处错误 driver error -1: color attachment texture is GPU read-only。",
+      "candidate_change_area": "work/upstream/NativeMetal/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm 颜色附件 RO 校验(~27432)、YCbCr 540/543 渲染目标 shadow 分支(~39170-39455) 与纹理 usage/视图继承路径。",
+      "impact": "UI/显示/存储/所有非相机服务不受影响；相机采集流水线仍未恢复。"
+    },
+    {
+      "component": "power-management",
+      "status": "open-behavior-confirmed",
+      "detail": "锁屏态空闲约 6.3–6.5 s 后 powerstate 0 可重复复现；主屏空闲 25 s 不休眠、最终主屏约 64.4 s 后休眠。"
+    },
+    {
+      "component": "peripherals",
+      "status": "unverified",
+      "detail": "Wi-Fi、蓝牙、音频、触觉、视频、相机尚未逐项验证。"
+    }
+  ],
+  "decision": {
+    "promote_current": false,
+    "current_remains": "native-metal-c759a86-fix2-mesa-v115-20261217",
+    "detail": "p0-all 已上机且屏幕/16 GiB/P0-1 通过、540/543 newRenderPSO 已消除，但 cameracaptured 仍崩溃循环且锁屏约 6 秒休眠未定论，不满足完全通过条件。按用户要求如实记录并保留当前状态：docs/build-manifest.json、CURRENT.json、当前 fix2 记录均不改动，current 仍为 fix2；设备当前 boot_b 正在运行 p0-all（installation.json 已记录），可用 fix2 安装副本/恢复镜像回退。"
+  },
+  "links": {
+    "status": "work/UniXNU-marble/docs/IOS18-PORT.md",
+    "verification_index": "work/UniXNU-marble/docs/verification-index.md",
+    "candidate_record": "records/persistent-ios18-20261217-native-metal-p0-all-candidate.json",
+    "current_record": "records/persistent-ios18-20261217-native-metal-fix2.json"
+  }
+}
