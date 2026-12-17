@@ -36,6 +36,12 @@
 4. **未验证外设**：Wi-Fi、蓝牙、音频、触觉、视频、相机等尚未逐项验证。
 5. **官方 NativeMetal 同步与两项 AIR 优化**：官方 `upstream/main 9ab2d5a`（PR #74/#75）已于 `c759a86` 合入；FOX A725 特有的 FD725 `SP_CS_BASE` startup-shader patch 保留在 `78bc9b7`（`prepare_submit_ib_segments_with_manifest` 校验）。fix2 通过本地 Mesa 兼容补丁 `records/persistent-ios18-20261217-native-metal-fix2-mesa.patch` 恢复 `nir_intrinsic_load/store_global_ir3`、补 `ir3_nir_cap_icache_loop_unroll` 与 `ir3_sched_set_tight_sy_cap`，并以 `NM_AIR_MESA_HAS_IR3_GLOBAL_INTRINSICS=1` / `NM_AIR_MESA_HAS_TIGHT_SY_CAP=1` 重编 NativeMetal；官方定制 Mesa fork 尚未公开，当前 hook 为按接口/调用语义实现的本地版本。剩余优化：对照官方后续提交；若可获取官方 Mesa pin 则替换本地实现并重跑 AIR→NIR 回归；清理 `RUSTFLAGS=-D warnings` 基线警告；补齐 `cffdump` 与主机 Metal shader 编译器后跑全部官方主机测试；`MercuryPosterExtension`、`cameracaptured` 540 2-plane 与自动熄屏继续定位。详见 `records/persistent-ios18-20261217-native-metal-fix2.json` 的 `comparison`。
 
+## 官方分支同步（2026-12-17）
+
+- 官方基线：`FoxLinne/UniXNU_marble` 的 `port/ios18.7.11-marble` 最新提交 `29784c995`（`docs(storage): describe the 240 GiB Data layout and migration`，2026-12-16）；相对共同基线 `2c2fdca20` 的 31 个官方变更文件已通过三方合并补入（提交 `8dddf97de`），并按官方 `66b464c8c` 清理旧的 `ios17/`、`ios18/stack`、`ios18/sources/metal2vulkan`、`ios18/source/drivers/{AdrenoMetal,Adreno740}`、`ios18/source/kits/{ArmSmmu4K,AdrenoPM4,AdrenoFirmware}` 与旧 `patches/{metal2vulkan,AdrenoMetal,Adreno740}`（提交 `7ed36bdcf`）。
+- 保留的本地适配（有意差异）：`board.toml`/profile 的 16 GiB DarwinBoot 窗口与 `owned_memory_excluded_ranges`、`use_contiguous_hint=0`；`build_ios18_native_metal.py` 的本地 Mesa fallback 与两项 AIR 宏；`marble.py`/`pack_ios18_ufs.py` 的 `--usb-owner` 默认值保持 `firmware`（持久化 RootStage 路径）；`scripts/build_ios18_{arm64e,gpu,native_metal_kernel}.py` 的 `marble_toolchain` 路径；`ios18/sources/Mesa` 因包含 fix2 本地 AIR hooks 继续保留；README/docs 的 240 GiB/八核 Apple USB 描述未覆盖本地 128 GiB 持久化文档。
+- 静态与主机检查：全部脚本 `py_compile` 通过；`scripts/test_marble.py`、`test_marble_sources.py`、`test_marble_package.py`、`test_apple_usb_cable.py`、`test_marble_debug.py`、`test_root_*`、`test_runtime_*`、`test_native_usb_*`、`test_scanout_kernel_mmio.py`、`check_marble_gpu_scanout.py`、`scripts/tests/check_*.py` 通过；`git diff --check` 无空白错误；`./marble status` 仍指向 fix2 候选。`test_marble_debug.py` 的信号用例在默认阻塞 SIGHUP/SIGTERM 的宿主 shell 中需先解除信号屏蔽后执行（已验证通过）。
+
 ## 复现入口
 
 - 打包：`scripts/pack_ios18_ufs.py`（16 GiB DarwinBoot 窗口已固定；当前输出 `persistent/` 对应非 temporary 持久化布局）。
