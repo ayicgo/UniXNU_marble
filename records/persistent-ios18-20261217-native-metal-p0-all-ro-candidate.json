@@ -166,9 +166,9 @@
       "prepare_ios18_wallpaper.py merged 103 wallpaper resources + 2 event-timing profiles; metal.gpuaddon 115 entries",
       "pack_ios18_ufs.py merged 621-file merged.gpuaddon; boot_args identical to p0-all"
     ],
-    "device": "NOT installed and NOT device-verified in this round (device reboot/recovery-mode switching operations are blocked by current environment constraints). p0-all remains the last device-verified candidate (partial pass).",
+    "device": "NOT installed and NOT device-verified in this round. p0-all remains the last device-verified candidate (partial pass).",
     "pending": [
-      "install p0-all-ro on boot_b when device installation window is available and verify screen/lock/home/touch",
+      "install p0-all-ro on boot_b and verify screen/lock/home/touch",
       "verify cameracaptured no longer emits color attachment texture is GPU read-only and namespace=0 code=0x100 exits drop to zero or near zero; check RO-ATT diagnostic if any",
       "verify P0-1 MercuryPosterExtension 0 exits, 16 GiB memory _mem_size=0x400000000, and inspect nonfatal MTLBinaryArchive / precompiled Apple pipeline library unsupported (-5) rows",
       "only after p0-all-ro is device-verified, consider promoting it into docs/build-manifest.json, docs/verification-index.md current and CURRENT.json"
