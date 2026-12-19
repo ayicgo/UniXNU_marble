@@ -1,0 +1,40 @@
+{
+ "schema": "unixnu-marble-candidate-v1",
+ "recorded_at": "2026-12-19 00:05 CST",
+ "status": "candidate-built-not-flashed",
+ "candidate": "p0-dj",
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "device": {
+  "model": "Redmi Note 12 Turbo (marble)",
+  "fastboot_serial": "b8b252c5",
+  "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61"
+ },
+ "change": {
+  "file": "package/MarbleCamera/MarbleCameraProvider.m",
+  "sha256": "3f7b42ef3fe5b72647dc9e639d0c088a6f5f85fa0d5f51a66709702ddde26f3c",
+  "desc": "swizzle FigCaptureSourceBackings add/remove/update/init/sourceInfoDictionaries; rewrite source-info dicts with DeviceType==15 to DeviceType=2 (BuiltInWideAngleCamera), Position=1 (Back); logs 'source-info hook installed' / 'source-info fake built-in back (DeviceType 15->2, Position->1)'"
+ },
+ "camera_runtime": {
+  "dir": "native-metal/camera-p0dj",
+  "plugin_cdhash": "b75fa0b57c5f200e712bb6ee162b477397cfab53",
+  "plugin_sha256": "49da011037ba9eee30d5d76c11fa9af46246a0565dfcc111e47c9ae26ba5cefe"
+ },
+ "assets": {
+  "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+  "KernelSeed.bin": "cf72357a42d0d5209c5306e63a852ef75bb9fcb86f62b024a849bdd0d3a15612",
+  "root_manifest.bin": "cb3fb93fab2e04e9f4853fd11d04ba0be7fba5dcb31bc14ddcdf7dab984da6bf",
+  "kernel-update.sparse": "5faba67a7d44375544b77e61790f03b4e92c72a003d6a6275f3376919af0dd0a",
+  "volume.img": "285b1ca9779246377b63502d18ffeade449c4426b272b45c0af2470c7367779c",
+  "merged.gpuaddon": "ab79652061ef3cbdd495f35268d7c321875cbcfe50b425307deef14c30d6cc2f",
+  "marble_persistent_boot.img": "787f2f4caf6a83bce3309c0ecb2cd5b75750d12c2aecacfc71914f40faa8f67a"
+ },
+ "rtc_applied": true,
+ "header_sha_recomputed": true,
+ "flash_cmd": "fastboot -s b8b252c5 flash unixnu kernel-update.sparse; flash boot_b marble_persistent_boot.img; --set-active=b; fastboot boot marble_persistent_boot.img",
+ "risks": [
+  "CMCapture/AVFoundation may take built-in camera paths for the faked source (extra asserts possible)"
+ ],
+ "docs": [
+  "docs/HANDOFF-2026-12-18-p0-dg.md §15"
+ ]
+}

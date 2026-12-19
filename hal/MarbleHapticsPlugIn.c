@@ -49,6 +49,11 @@ static unsigned actuatorResolveTries;
 // [22] zero time stamps, [23] last period, [24] WillDo, [25] Begin/End, [26] DoIO calls,
 // [27] last DoIO, [28] last zero time stamp, [29] last StartIO, [30] last StopIO (mach >> 24), [31] last Begin/End operation.
 static _Atomic uint32_t diagnostics[32];
+static _Atomic uint32_t actuatorClient[2];
+enum { kSilentRunLimit = 24 };
+static unsigned actuatorSilentRun;
+static _Atomic uint32_t actuatorSilentSkipped;
+static char actuatorClientName[48];
 static uint32_t propertyTrace[256][4];
 static unsigned propertyTraceCount;
 static unsigned companionUsers[13];
@@ -163,6 +168,9 @@ static OSStatus Initialize(AudioServerPlugInDriverRef self, AudioServerPlugInHos
     Dl_info image;
     if (dladdr((const void *)Initialize, &image) && image.dli_fbase) mlock(image.dli_fbase, 4096);
     mlock((const void *)diagnostics, sizeof(diagnostics));
+    mlock((const void *)actuatorClient, sizeof(actuatorClient));
+    mlock(actuatorClientName, sizeof(actuatorClientName));
+    mlock((const void *)&actuatorSilentSkipped, sizeof(actuatorSilentSkipped));
     mach_timebase_info_data_t timebase;
     if (mach_timebase_info(&timebase)) return kAudioHardwareUnspecifiedError;
     pthread_mutex_lock(&lock);
@@ -192,8 +200,35 @@ static OSStatus CreateDevice(AudioServerPlugInDriverRef d, CFDictionaryRef desc,
 static OSStatus DestroyDevice(AudioServerPlugInDriverRef d, AudioObjectID o) {
     (void)d; (void)o; return kAudioHardwareUnsupportedOperationError;
 }
-static OSStatus DeviceClient(AudioServerPlugInDriverRef d, AudioObjectID o, const AudioServerPlugInClientInfo *c) {
-    (void)d; (void)c; return deviceFor(o) && o == deviceFor(o) ? 0 : kAudioHardwareBadObjectError;
+enum { kClientSlots = 8, kClientName = 48 };
+static _Atomic uint32_t clientMap[kClientSlots][2];
+static char clientNames[kClientSlots][kClientName];
+static OSStatus AddDeviceClient(AudioServerPlugInDriverRef d, AudioObjectID o, const AudioServerPlugInClientInfo *c) {
+    (void)d;
+    if (!deviceFor(o) || o != deviceFor(o)) return kAudioHardwareBadObjectError;
+    if (c && o == kActuator) {
+        for (unsigned i = 0; i < kClientSlots; ++i) {
+            uint32_t empty = 0;
+            if (atomic_compare_exchange_strong(&clientMap[i][0], &empty, c->mClientID + 1)) {
+                atomic_store(&clientMap[i][1], (uint32_t)c->mProcessID);
+                clientNames[i][0] = 0;
+                if (c->mBundleID) CFStringGetCString(c->mBundleID, clientNames[i], kClientName, kCFStringEncodingUTF8);
+                break;
+            }
+        }
+    }
+    return 0;
+}
+static OSStatus RemoveDeviceClient(AudioServerPlugInDriverRef d, AudioObjectID o, const AudioServerPlugInClientInfo *c) {
+    (void)d;
+    if (!deviceFor(o) || o != deviceFor(o)) return kAudioHardwareBadObjectError;
+    if (c && o == kActuator) {
+        for (unsigned i = 0; i < kClientSlots; ++i) {
+            uint32_t id = c->mClientID + 1;
+            if (atomic_compare_exchange_strong(&clientMap[i][0], &id, 0)) atomic_store(&clientMap[i][1], 0);
+        }
+    }
+    return 0;
 }
 static OSStatus ConfigurationChange(AudioServerPlugInDriverRef d, AudioObjectID o, UInt64 action, void *info) {
     (void)d; (void)action; (void)info; return deviceFor(o) && o == deviceFor(o) ? 0 : kAudioHardwareBadObjectError;
@@ -547,6 +582,12 @@ static OSStatus StartIO(AudioServerPlugInDriverRef d, AudioObjectID o, UInt32 cl
         if (o == kSpeaker) vaEnsureVadListener();
         return result ? kAudioHardwareNotRunningError : 0;
     }
+    for (unsigned i = 0; i < kClientSlots; ++i)
+        if (atomic_load(&clientMap[i][0]) == client + 1) {
+            atomic_store(&actuatorClient[0], client);
+            atomic_store(&actuatorClient[1], atomic_load(&clientMap[i][1]));
+            memcpy(actuatorClientName, clientNames[i], kClientName);
+        }
     pthread_mutex_lock(&lock);
     atomic_fetch_add(&diagnostics[2], 1);
     int result = openEndpoint();
@@ -674,6 +715,17 @@ static OSStatus DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID o, Aud
     pthread_mutex_lock(&lock);
     if (!users || endpoint < 0 || streamInactive[kStream]) { pthread_mutex_unlock(&lock); return 0; }
     const float *input = buffer;
+    Boolean silent = true;
+    for (UInt32 i = 0; i < frames && silent; ++i) {
+        const float sample = input[i];
+        if (!isfinite(sample) || fabsf(sample) >= 0.00390625f) silent = false;
+    }
+    if (silent && actuatorSilentRun < kSilentRunLimit) { ++actuatorSilentRun; }
+    else if (silent) {
+        atomic_fetch_add(&actuatorSilentSkipped, 1);
+        pthread_mutex_unlock(&lock);
+        return 0;
+    } else actuatorSilentRun = 0;
     uint64_t at = cycle->mOutputTime.mFlags & kAudioTimeStampHostTimeValid ? cycle->mOutputTime.mHostTime :
         anchor + (uint64_t)(fmax(0, cycle->mOutputTime.mSampleTime) * ticksPerFrame);
     int result = 0;
@@ -695,7 +747,7 @@ static OSStatus DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID o, Aud
     return result ? kAudioHardwareUnspecifiedError : 0;
 }
 static AudioServerPlugInDriverInterface driver = {
-    NULL, QueryInterface, AddRef, Release, Initialize, CreateDevice, DestroyDevice, DeviceClient, DeviceClient,
+    NULL, QueryInterface, AddRef, Release, Initialize, CreateDevice, DestroyDevice, AddDeviceClient, RemoveDeviceClient,
     ConfigurationChange, ConfigurationChange, HasProperty, IsPropertySettable, GetPropertyDataSize,
     GetPropertyData, SetPropertyData, StartIO, StopIO, GetZeroTimeStamp, WillDoIOOperation,
     BeginEndIOOperation, DoIOOperation, BeginEndIOOperation

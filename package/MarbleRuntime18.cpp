@@ -30,6 +30,7 @@ void marble_runtime18_observe(unsigned);
 void marble_runtime18_observation_start(void);
 void native_marble_reboot_bootloader(void);
 void native_root_block_capture_log(void);
+unsigned native_marble_shutdown_report(char *, unsigned);
 void native_root_block_request_snapshot(void);
 unsigned native_root_runtime_read(unsigned, unsigned, void *, unsigned);
 }
@@ -116,6 +117,7 @@ extern "C" void native_root_block_capture_log(void)
         }
     }
     used += native_marble_charging_report(runtimeLog->text + used, 2048);
+    used += native_marble_shutdown_report(runtimeLog->text + used, sizeof(runtimeLog->text) - used);
     char status[512];
     native_runtime_usb_report(status, sizeof(status));
     used += snprintf(runtimeLog->text + used, sizeof(runtimeLog->text) - used, "%s\n", status);

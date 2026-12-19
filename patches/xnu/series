@@ -23,3 +23,4 @@
 ../../patches/xnu-11417/marble-16g-memory.patch
 ../../patches/xnu-11417/marble-16g-zone-map.patch
 ../../patches/xnu-11417/marble-16g-kmem-hole.patch
+../../patches/xnu-11417/shutdown-trace.patch

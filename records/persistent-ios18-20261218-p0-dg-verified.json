@@ -1,0 +1,123 @@
+{
+  "schema": "unixnu-marble-verification-v1",
+  "recorded_at": "2026-12-18 21:10 CST",
+  "device": {
+    "model": "Redmi Note 12 Turbo (marble)",
+    "soc": "SM7475-AB V53",
+    "ram_gib": 16,
+    "product": "iPhone18,1 (documented identity; live usbmux reports ProductType iPhone16,2)",
+    "os": "iOS 18.7.11 22H384",
+    "data_gib": 128,
+    "fastboot_serial": "b8b252c5",
+    "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+  },
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "current_changed": false,
+  "device_state_at_record": {
+    "running_image": "p0-dg (kernel 1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f)",
+    "flash_performed": true,
+    "flash_targets": ["unixnu", "boot_b", "--set-active=b", "fastboot boot"],
+    "apple_usb": "enumerated; diagnostics/processes/springboard/syslog usable",
+    "cpu_nodes": 8,
+    "battery": {"Temperature": 3290, "CurrentCapacity": 100, "Voltage": 4425},
+    "screen": "dvt screenshot 1080x2400 fully black (getbbox None); lock/off vs compositor not distinguished"
+  },
+  "solved_live": {
+    "camera_icon": {
+      "springboard_state_get": "com.apple.camera appears 2x",
+      "hidden_icon_log": "0 occurrences of 'Icon is not visible ... com.apple.camera/still-camera'",
+      "remaining_hidden": ["Bridge", "FeedbackAssistant", "Sidecar"],
+      "fix": "/arm-io/isp camera-front=01000000 + camera-rear=01000000, plus marble-refresh-display-cache=1"
+    },
+    "eight_core_apple_usb": "IODeviceTree:/cpus returns cpu0..cpu7; Apple USB enumerated with cpu_boot_timeout_secs=30",
+    "idle_write_amplification": "haptics silent-period skip: writes/s 187.5->0, frames/s 48001->0",
+    "color_targets": "540/543 YCbCr routed through RGBA8/RGB10A2 writable shadows (p0-all-ro)",
+    "slpi_boot": "stage 14, slave-kernel 0x6, 119 ms, GLINK rx76/tx50, QRTR HELLO ok, SSC service 400 at 0xb:0x9",
+    "job_loops": "lskdd absent; fairplayd.H2 absent",
+    "locationd": "pid 66 alive"
+  },
+  "camera_path_blocker": {
+    "status": "unresolved",
+    "probe_pid": 48,
+    "spawn_log": "2026-12-18 04:38:31.989 launchd Successfully spawned marble-probe[48] because speculative",
+    "session_created": "04:40:02.436 FigCaptureSessionCreate: Creating session for PID 48; <0x123790000[48][org.unixnu.marble.probe]> New session created.",
+    "running_condition": "ClientStartedSession:1 Cam/Audio:1/0 bg:1 prewarming:0 micStolen:0 multitasking:0 pip:0 cameraStolen:0 pressured:0 active:0 shouldRun:0",
+    "interrupt": "AVCaptureSessionWasInterruptedNotification (reason: VideoDeviceNotAvailableInBackground)",
+    "frames": 0,
+    "teardown": "04:40:22 probe exited; captureSourceServer ... (pid 48) wasn't found; Fig assert '( storage && ! storage->invalid )' at bail (FigCaptureSession.m:4022) err=0",
+    "hook_evidence": "no 'probe bg-access' log; also no 'probe start' log in this boot, while marble-probe[48] com.apple.cameracapture logs are present -> own os_log channel dropped, hook execution unproven",
+    "hypotheses": [
+      "H1: +0x5f ivar is not the source of the bg flag; no consumer reads it (already statically indicated)",
+      "H2: swizzle not installed/executed in cameracaptured for this client path",
+      "H3: bg computed independently of hasBackgroundCameraAccess (layout state No Apps / foreground requirement)"
+    ],
+    "do_not_repeat": ["getter swizzle (p0-de)", "ivar force via _setUpClientInfoWithAuditToken: without bg-source proof (p0-dg)"]
+  },
+  "unresolved": {
+    "sensors": "8 SUID queries all n=0; sensorspd not up; missing APPS-side FastRPC listener (fastrpcglink-apps-dsp + registry fopen/fread back-calls); no implementation found in gts7xlwifi, PaganiSensors, dby-w09, whyred, nuwa, raphael, sheng-ref; only synthetic gravity (marble-sensors=2)",
+    "real_camera_hardware": "not ported: OV64B40 / S5K3P9SP04 / IMX355 / GC02M1 + CCI/CSIPHY/CSID/IFE; only H6ISP test pattern",
+    "rotation": "kernel->HID path OK (3 HID devices state=2, 2406 reports, ~10 Hz synthetic gravity, orientation switches 50->53), but springboard orientation stays 1; home screen does not rotate by design, app-level verification blocked by lock/off screen",
+    "thermal_stutter_display": ["MTLBinaryArchive is unsupported", "precompiled Apple pipeline library unsupported (-5)", "WebKit prepare_submit_ibs rc=-2"],
+    "screen_black": "dvt screenshot 1080x2400 all black; MediaSafetyNet UI(Lock) seen on p0-f; runtime_control.py unreachable once Apple USB takes over (VID 0x18d1/PID 0xd00e)",
+    "product_type_mismatch": "usbmux ProductType iPhone16,2 vs documented iPhone18,1; impact unconfirmed"
+  },
+  "static_facts": {
+    "cmcapture_binary": "/Volumes/Untitled/marble/FOX/cache/dsc22H384/System/Library/PrivateFrameworks/CMCapture.framework/CMCapture",
+    "cmcapture_text": {"vmaddr": "0x1a6bcb000", "filesize": 8536192, "fixups": "classic rebase, not chained"},
+    "getter_hasBackgroundCameraAccess": "0x1a6c67ac0 = ldrb w0,[x0,#0x5f]; ret",
+    "setUpClientInfoWithAuditToken": "0x1a6cfd5f0",
+    "isAllowedToRunInBackground": "0x1a6cfdc98 (only caller 0x1a6cfd714)",
+    "ivar_store": "0x1a6cfd734 strb w8,[x19,#0x5f]",
+    "other_0x5f_reader": "0x1a6e9c934 (BWMemoryAnalyticsPayload, unrelated)",
+    "mobilegestalt": {
+      "base": "0x19ead7000",
+      "cameraCapability": "0x19eb0e474",
+      "still_camera_impl": "0x19eaf2838",
+      "tokens": {"still-camera": "nv4RoLkNoPT0/rsO8Yaiew", "camera-front": "Yk5H+MlMreeaBLjv6PPFDw", "camera-rear": "X9NA3D+PguwY0i0Uffl07Q"}
+    }
+  },
+  "artifacts": {
+    "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dg/persistent/assets",
+    "sha256": {
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "merged.gpuaddon": "2e0add6908aedae43c1ef1f64df798f4615920e09bc7647df34808d7beafbee0",
+      "KernelSeed.bin": "cf72357a42d0d5209c5306e63a852ef75bb9fcb86f62b024a849bdd0d3a15612",
+      "root_manifest.bin": "cb3fb93fab2e04e9f4853fd11d04ba0be7fba5dcb31bc14ddcdf7dab984da6bf",
+      "kernel-update.sparse": "5faba67a7d44375544b77e61790f03b4e92c72a003d6a6275f3376919af0dd0a",
+      "marble_persistent_boot.img": "8f5918bd0d35e05b2525fb9a97f554f945aeb0d562a2964742f2b33640d41571",
+      "volume.img": "45f7f86eae54d1d4748b1cbddc48189a32aad0e1fa57dc67099cc11fe0140854",
+      "firmware.bin": "eea3fe471484d85343bee065d5633e7c5bbc2d104b489729750b37613ef4e32b",
+      "kernel.macho.adt": "6a7d1cf2dea839d35a07441b38066857471e2908af8f73196b40fcea748e6028"
+    },
+    "camera_runtime": {
+      "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/camera-p0dg",
+      "plugin_sha256": "af3d4117ec1829c450ee7e66e9f523aa6127c55d4fc2d7a7590ed9b38d838b7b",
+      "probe_sha256": "110f3a5061491d12adfb09cf4a4162c3b432f90aba7b0c6a24498c7a0792512e",
+      "launchd_cache_sha256": "19868b1d99781f90aea136095ad3cf0e633573f50ebee34cc867da64d7cb25bf",
+      "cdhashes": ["7ecdf86faac96326ed13dd8e35c4210d37e8eb3c", "f9aff3d96e23305d61216eb28c927094a9fd4b5f", "bc366f2c017f81b0f807e1f6704c8bf08da4a443"],
+      "trustcache_verified": true
+    },
+    "source_sha256": {
+      "package/MarbleCamera/MarbleCameraProvider.m": "07db29977e3902d55ffc6412865e0be0976bcbdc9eaab2c92db0ab7262ed8c93",
+      "package/MarbleProbe/MarbleProbe.m": "e42bd7d7a0b69c68209d493b13c4c3cdc90e116773a425554d6c6957edec5788"
+    },
+    "handoff_doc": "docs/HANDOFF-2026-12-18-p0-dg.md"
+  },
+  "next_steps": [
+    "Static: locate captureSession_updateRunningCondition implementation and trace the bg bit source; locate where FigCaptureSession reads client info (+0x5f or other offset). No code changes before this.",
+    "Diagnostics: replace os_log-only evidence with an on-disk marker file plus os_log_fault static string; rebuild and confirm hook execution.",
+    "Then either force the exact field that feeds bg, or move capture into a real foreground app bundle (requires screen on/unlock).",
+    "Acceptance: shouldRun:1 followed by probe frames>0 and no VideoDeviceNotAvailableInBackground."
+  ],
+  "open_items": [
+    "camera data path blocked by bg:1 -> shouldRun:0",
+    "internal sensors: no sensorspd, no FastRPC listener, all SUID n=0",
+    "real camera hardware not ported",
+    "rotation app-level verification blocked",
+    "thermal/stutter/display leftovers untouched",
+    "screen black / lock state unresolved",
+    "ProductType iPhone16,2 vs iPhone18,1 unconfirmed",
+    "current not promoted"
+  ]
+}

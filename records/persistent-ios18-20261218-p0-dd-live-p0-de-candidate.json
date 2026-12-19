@@ -1,0 +1,122 @@
+{
+  "schema": "unixnu-marble-verification-v1",
+  "recorded_at": "2026-12-18 19:06 CST",
+  "device": {
+    "model": "Redmi Note 12 Turbo (marble)",
+    "soc": "SM7475-AB V53",
+    "ram_gib": 16,
+    "product": "iPhone18,1",
+    "os": "iOS 18.7.11 22H384",
+    "data_gib": 128,
+    "fastboot_serial": "b8b252c5",
+    "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+  },
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "current_changed": false,
+  "p0_dd": {
+    "status": "flashed_and_booted_on_device",
+    "conclusion": "First live proof that 8-core XNU plus kernel Apple USB boots on marble with cpu_boot_timeout_secs=30; lskdd loop and resident probe removed; locationd regression found.",
+    "boot_args_bytes": 956,
+    "disabled_jobs_bug": "com.apple.locationd was included in sheng-disable-jobs; locationd absent in processes pgrep.",
+    "boot_args_fix_needed": "Remove com.apple.locationd from sheng-disable-jobs; keep com.apple.CommCenter,com.apple.lskdd,com.apple.fairplayd.H2.",
+    "artifacts_sha256": {
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "merged.gpuaddon": "e6e79e9963f9f04d16e98e6974fa5c91feb75632c86727a667f247fbecccfe5a",
+      "KernelSeed.bin": "4512eaa85c492c44c5713acc2c9c156a82ca9963dd1d6dc619840d2f242d5a26",
+      "root_manifest.bin": "f5946e135b2a3349a828b272e2ef39682772b3aef342410a8873256a3113092c",
+      "kernel-update.sparse": "63a51c158e13ab71d6c048b290ebe738f0df55dc87184c1048126a5d7a733c7e",
+      "marble_persistent_boot.img": "ce04302758fb63917b78106ee007756df82c40d757d57cb2f61cdc659a524f28"
+    },
+    "live_checks": {
+      "apple_usb": "enumerated; pymobiledevice3 diagnostics/processes/springboard/syslog usable",
+      "ioregistry_cpus": "IODeviceTree:/cpus contains cpu0..cpu7 (8 IOPlatformDevice nodes)",
+      "processes_pgrep_lskdd": [],
+      "processes_pgrep_fairplayd": [
+        {
+          "name": "fairplaydeviceidentityd",
+          "pid": "239"
+        }
+      ],
+      "processes_pgrep_marble_probe": [],
+      "processes_pgrep_locationd": [],
+      "battery_temperature_centic": 3560,
+      "battery_charging": true,
+      "battery_watts": 3,
+      "battery_capacity_percent": 100,
+      "springboard_icon_state": {
+        "pages": 3,
+        "contains_com.apple.camera": false,
+        "layout": "page0 dock [mobilephone,mobilesafari,MobileSMS,Music]; page1 [2 custom widgets, facetime..Preferences]; page2 [weather..visionproapp]"
+      }
+    }
+  },
+  "camera": {
+    "camera_app_staged_path": "/private/var/staged_system_apps/Camera.app",
+    "camera_app_visible_path": "/Applications/Camera.app",
+    "bundle_identifier": "com.apple.camera",
+    "bundle_version": "4026.140.3",
+    "bundle_short_version": "2.0",
+    "install_record": "file:///Applications/Camera.app/",
+    "icon_png_export": "success 17695 bytes",
+    "missing_icon_root_cause": "Camera.app is published and registered, but Data IconState.plist has no com.apple.camera entry; SpringBoard's first-boot layout predates/omits staged Camera app registration. setIconState calls return success but readback does not change (device was on lock screen; SpringBoard relays request without visible mutation).",
+    "probe_background_failure": "p0-dd logarchive: probe gets TCC camera auth but FigCaptureClientApplicationStateMonitorClient logs 'This process is not the executable of a bundle' and interrupts with VideoDeviceNotAvailableInBackground (reason=1); no stream start, 0 frames.",
+    "probe_hook_p0_de": {
+      "why": "Static disassembly 22H384 CMCapture: -[FigCaptureClientApplicationStateMonitorClient _setUpClientInfoWithAuditToken:] @0x1a6cfd5f0 calls _FigCaptureClientIsAllowedToRunInBackground @0x1a6cfdc98 (entitlement check) then checks applicationID whitelist and sets hasBackgroundCameraAccess @0x1a6c67ac0 byte +0x5f. Root probe has entitlement but no bundle record/applicationID, so it is rejected.",
+      "change": "H6ISP.mediacapture swizzles -[FigCaptureClientApplicationStateMonitorClient hasBackgroundCameraAccess] to return YES only when proc_pidpath(pid) ends with /marble-probe; other clients keep original implementation. Logs via unified log too.",
+      "not_tested_live": true
+    }
+  },
+  "internal_sensors": {
+    "status": "real_sensor_data_not_available",
+    "root_cause": "SLPI/SSC service 400 is reachable but all 8 SUID queries return n=0; sensorspd user PD must be started by host FastRPC and served registry/config files via FastRPC reverse calls. No mature UniXNU repo implements it yet.",
+    "static_findings": [
+      "SLPI firmware slpi2.mbn contains fastrpc_shell_2, adsp_listener, /vendor/etc/sensors/config, sns_registry_* strings",
+      "MarbleSlpi.cpp currently opens only GLINK IPCRTR channel, not fastrpcglink-apps-dsp",
+      "Android vendor rc starts /vendor/bin/sscrpcd sensorspd; configs under vendor/etc/sensors/config/",
+      "FastRPC protocol uses fastrpc_msg {client_id,tid,ctx,handle,sc,addr,size} over GLINK/rpmsg plus shared memory/SMMU mappings; implementation requires memory-mapping work, not guessed"
+    ],
+    "code_changed": false
+  },
+  "p0_de_candidate": {
+    "status": "built_static_verified_not_flashed",
+    "purpose": "Enable locationd and CoreMotion/orientation, rotate synthetic gravity every 8s, verify probe background capture with updated camera runtime.",
+    "boot_args_bytes": 936,
+    "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 marble-wifi=4 marble-audio=2 no-lc=1 sheng-disable-jobs=com.apple.CommCenter,com.apple.lskdd,com.apple.fairplayd.H2 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 log-bluetooth=2 enable-acsleep=1 marble-sensors=2 cpu_boot_timeout_secs=30 marble-wifi-service=1 marble-haptics=2 marble-camera=1 marble-slpi=4 qbt=1 rootstage-runtime-usb=1 marble-native-services=1 cpus=8 smp=1 marble-skip-setup=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1",
+    "artifacts_sha256": {
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "KernelSeed.bin": "b6a5380723a9b4d13d2ab8d83adb440f60e6fd6172ddf18e2b7f47312a6eb15a",
+      "root_manifest.bin": "7d40d4013cfd5f3404b21d233f0ff0d1aa2cd15ba2d5bbe8647d662d209f0832",
+      "kernel-update.sparse": "7d99b3709ef7308545ea6e82222015fd9a02920b59976e93662653953e18f6dd",
+      "marble_persistent_boot.img": "87ab01ce19f0eebe55f09fb9a5cc5423e749d1d5605e7453dc68254a6c6a7830",
+      "merged.gpuaddon": "fce4e30d7e4091039f5ba62b2c8af089e5bfb82c3d3cb63edcd7cc0ef60472f6",
+      "trustcache": "a146ccbb60fb4bc8bc865a8d76146ae39fab41f50f0ac5b6b823074d72a90364"
+    },
+    "camera_p0de": {
+      "files_sha256": {
+        "mediacapture/H6ISP.mediacapture": "c25052f70338eee99ef09fd9c77d238858f23b75e08289ddb566ddaa8c9e104e",
+        "bin/marble-probe": "110f3a5061491d12adfb09cf4a4162c3b432f90aba7b0c6a24498c7a0792512e",
+        "xpc/launchd.plist": "50e4c5dc54dc58da4546fdf11457e4b18c64ed8e9c026585d85b196c551abfa7"
+      },
+      "cdhashes": [
+        "fa0c0b834de7cb1838b4540c7071afcb7e1100f3",
+        "f9aff3d96e23305d61216eb28c927094a9fd4b5f",
+        "7f56990fbc08eb492c1ad1e3406a07db9afca03a"
+      ],
+      "trustcache_contains_all": true,
+      "launchd_cache": "contains wifi supplicant, bluetooth jobs and org.unixnu.marble.probe"
+    },
+    "source_sha256": {
+      "scripts/pack_ios18_ufs.py": "e7909d5c1dd6754f8400827a10a28150a64d740868f488a800d7df3b32dcc969",
+      "package/MarbleCamera/MarbleCameraProvider.m": "5905ce60dc462552210bfa0394b8065d5cbf13ca3b2c037ed4e962959df44769",
+      "package/MarbleProbe/MarbleProbe.m": "e42bd7d7a0b69c68209d493b13c4c3cdc90e116773a425554d6c6957edec5788"
+    },
+    "not_verified": [
+      "fastboot boot on device",
+      "locationd running",
+      "auto-rotation",
+      "probe background frames",
+      "camera icon"
+    ]
+  }
+}

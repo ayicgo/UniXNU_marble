@@ -99,6 +99,79 @@ static void captureAbortReason(char *out, size_t capacity, user_addr_t image_inf
 #endif
 }
 
+
+struct marble_dyld_image_info { uint64_t load_address, path, mod_date; };
+struct marble_mach_header64 { uint32_t magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags, reserved; };
+struct marble_segment_command64 { uint32_t cmd, cmdsize; char segname[16]; uint64_t vmaddr, vmsize, fileoff, filesize; uint32_t maxprot, initprot, nsects, flags; };
+
+static int marble_image_for_address(user_addr_t info, uint64_t size, uint64_t address,
+    char *name, size_t namecap, uint64_t *out_offset)
+{
+    if (!info || !address || size < 160 || !name || namecap < 8 || !out_offset) return 0;
+    uint32_t count = 0;
+    uint64_t array = 0;
+    if (copyin(info + 4, &count, sizeof(count)) || copyin(info + 8, &array, sizeof(array)) ||
+        !array || !count || count > 4096) return 0;
+    const uint64_t mask = (UINT64_C(1) << 39) - 1;
+    uint64_t best_base = 0, best_path = 0;
+    for (uint32_t i = 0; i < count; ) {
+        struct marble_dyld_image_info batch[32];
+        uint32_t n = count - i; if (n > 32) n = 32;
+        if (copyin(array + (user_addr_t)i * sizeof(batch[0]), batch, n * sizeof(batch[0]))) break;
+        for (uint32_t j = 0; j < n; ++j) {
+            uint64_t b = batch[j].load_address & mask;
+            if (b && b <= address && b > best_base) { best_base = b; best_path = batch[j].path & mask; }
+        }
+        i += n;
+    }
+    if (!best_base || !best_path) return 0;
+    struct marble_mach_header64 hdr;
+    if (copyin(best_base, &hdr, sizeof(hdr)) || hdr.magic != 0xfeedfacf || hdr.ncmds > 512) return 0;
+    uint64_t cmdptr = best_base + sizeof(hdr);
+    uint64_t text_start = best_base, text_end = 0;
+    for (uint32_t k = 0; k < hdr.ncmds; ++k) {
+        struct { uint32_t cmd, cmdsize; } ch;
+        if (copyin(cmdptr, &ch, sizeof(ch)) || ch.cmdsize < 8) break;
+        if (ch.cmd == 0x19 && ch.cmdsize >= sizeof(struct marble_segment_command64)) {
+            struct marble_segment_command64 seg;
+            if (!copyin(cmdptr, &seg, sizeof(seg)) && !strncmp(seg.segname, "__TEXT", 16)) {
+                text_start = best_base + seg.vmaddr;
+                text_end = text_start + seg.vmsize;
+                break;
+            }
+        }
+        cmdptr += ch.cmdsize;
+    }
+    if (!text_end) text_end = best_base + 0x800000;
+    if (address < text_start || address >= text_end) return 0;
+    char path[160];
+    size_t len = 0;
+    if (copyinstr(best_path, path, sizeof(path), &len) && len == 0) return 0;
+    path[sizeof(path) - 1] = 0;
+    const char *base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+    strlcpy(name, base, namecap);
+    *out_offset = address - best_base;
+    return 1;
+}
+
+static void marble_log_crash_images(char *out, size_t cap, user_addr_t info, uint64_t size,
+    uint64_t pc, const uint64_t *frames, unsigned nframes)
+{
+    size_t used = 0;
+    if (!out || !cap) return;
+    out[0] = 0;
+    for (unsigned i = 0; i <= nframes && i < 5; ++i) {
+        uint64_t address = (i == 0) ? pc : frames[i - 1];
+        char iname[64];
+        uint64_t off = 0;
+        if (!address || !marble_image_for_address(info, size, address, iname, sizeof(iname), &off)) continue;
+        used += (size_t)snprintf(out + used, cap - used, "%s=%s+%llx ",
+                                 (i == 0) ? "pc" : "fr", iname, off);
+        if (used + 96 >= cap) break;
+    }
+}
+
 void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_namespace,
                           uint64_t reason_code, const char *description)
 {
@@ -126,10 +199,13 @@ void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_nam
     if (state && current_proc() == process) memcpy(&frame, record->state + 240, sizeof(frame));
     const uint64_t user_mask = (UINT64_C(1) << 39) - 1;
     frame &= user_mask;
+    uint64_t trace[12];
+    unsigned trace_count = 0;
     for (unsigned depth = 0; depth < 12 && frame && !(frame & 15) &&
          used + 20 < sizeof(record->description); ++depth) {
         uint64_t links[2];
         if (copyin(frame, links, sizeof(links))) break;
+        trace[trace_count++] = links[1] & user_mask;
         used += (size_t)snprintf(record->description + used, sizeof(record->description) - used,
                                  " %llx", links[1] & user_mask);
         uint64_t next = links[0] & user_mask;
@@ -150,6 +226,14 @@ void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_nam
     }
     uint64_t pc;
     memcpy(&pc, record->state + 264, sizeof(pc));
+    if (reason_namespace == 2 && current_proc() == process && dyld_info.all_image_info_size >= 160) {
+        marble_log_crash_images(marble_ui_exit_reasons[index], sizeof(marble_ui_exit_reasons[index]),
+                                dyld_info.all_image_info_addr, dyld_info.all_image_info_size,
+                                pc, trace, trace_count);
+        if (marble_ui_exit_reasons[index][0])
+            printf("MarbleCrash: %s[%u] code=%llx %s\n", record->name, record->pid,
+                   record->reason_code, marble_ui_exit_reasons[index]);
+    }
     if (!strcmp(name, "bluetoothd") && current_proc() == process && dyld_info.all_image_info_size >= 16) {
         uint64_t image_array = 0, main_image = 0;
         if (!copyin(dyld_info.all_image_info_addr + 8, &image_array, sizeof(image_array)) && image_array &&

@@ -1,0 +1,59 @@
+{
+ "schema": "unixnu-marble-verification-v1",
+ "recorded_at": "2026-12-19 00:05 CST",
+ "status": "partial-verified",
+ "candidate": "p0-dj",
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "current_changed": false,
+ "device": {
+  "model": "Redmi Note 12 Turbo (marble)",
+  "os": "iOS 18.7.11 22H384",
+  "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+  "fastboot_serial": "b8b252c5"
+ },
+ "flashed": [
+  "unixnu (p0-dj sparse 5faba67a)",
+  "boot_b (787f2f4c)",
+  "--set-active=b",
+  "fastboot boot"
+ ],
+ "boot": {
+  "apple_usb_after_s": 40
+ },
+ "logs": [
+  "/tmp/p0dj.logarchive",
+  "/tmp/p0dj_show.txt",
+  "/tmp/p0dj2.logarchive",
+  "/tmp/p0dj2_show.txt",
+  "/tmp/Camera-2026-12-18-075810.ips/Camera-2026-12-18-075810.ips"
+ ],
+ "verified": [
+  "07:53:52.529 MarbleCamera: source-info hook installed",
+  "07:54:42.110 kernel [cam] ios: source-info fake built-in back (DeviceType 15->2, Position->1)",
+  "07:58:06.597 captureSession_SetConfiguration ID 1 (prewarmed; Notifications disabled, dropping ConfigurationDidBecomeLive)",
+  "07:58:06.626 Failed BuiltInTripleCamera position:1 -> Falling back to BackWide; BackWide succeeded (no Failed to find device BackWide)",
+  "07:58:06.647 addInput AVCaptureDeviceInput [Marble Camera Test Pattern]; setSessionPreset Photo; addOutput PhotoOutput/VideoThumbnailOutput/MetadataOutput; frame duration 1/30 set",
+  "07:58:06.672 nmv2-err #0: driver error -5: MTLBinaryArchive is unsupported; Couldn't load pre-compiled metal library file: ShutterLiquid.metallib"
+ ],
+ "new_blocker": {
+  "exception": "NSInvalidArgumentException -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]",
+  "crash_stack": [
+   "+[NSArray arrayWithObjects:count:]",
+   "CameraUI -[CAMLiquidShutterRenderer initWithDevice:commandQueue:pixelFormat:] 0x1dfa38",
+   "-[CAMDynamicShutterControl initWithMetalDevice:commandQueue:layoutStyle:] 0x1d6c18",
+   "-[CAMFullscreenViewfinder initWithMetalContext:useCreativeCameraControls:] 0x57bb8",
+   "-[CAMViewfinderViewController loadView] 0xc110"
+  ],
+  "conclusion": "Camera.app now recognizes test-pattern device as built-in back wide; crash is CameraUI LiquidShutter Metal library loading (ShutterLiquid.metallib) returning nil, tied to MTLBinaryArchive unsupported / driver -5",
+  "binary_archive_note": "NativeAdrenoMetal.bundle NMV2BinaryArchive methods are 0x48-byte stubs returning 'MTLBinaryArchive is unsupported' (map rev ecf9eff2-dirty 4462109-dirty); ShutterLiquid.metallib not a standalone file under dsc22H384; next inspect CameraUI CAMLiquidShutterRenderer 0x1dfa38 for newLibraryWithURL vs newDefaultLibraryWithBundle vs newBinaryArchiveWithDescriptor."
+ },
+ "artifacts": {
+  "camera_plugin_cdhash": "b75fa0b57c5f200e712bb6ee162b477397cfab53",
+  "plugin_sha256": "49da011037ba9eee30d5d76c11fa9af46246a0565dfcc111e47c9ae26ba5cefe",
+  "source_sha256": "3f7b42ef3fe5b72647dc9e639d0c088a6f5f85fa0d5f51a66709702ddde26f3c"
+ },
+ "records": [
+  "docs/HANDOFF-2026-12-18-p0-dg.md §16",
+  "docs/verification-index.md 2026-12-19 00:05 节"
+ ]
+}

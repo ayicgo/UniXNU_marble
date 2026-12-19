@@ -1,0 +1,272 @@
+{
+  "schema": "fox-marble-ios18/p0-all-ro-wifi2-live-and-wifi3-candidate/v1",
+  "generated_at": "2026-12-17T20:40:00+08:00",
+  "status": "wifi2-device-verified-partial; wifi3-candidate-built-static-verified-not-installed",
+  "current_unchanged": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "device_running": "p0-all-ro-wifi2 (installed via fastboot flash unixnu sparse + boot_b and fastboot boot; kernel phase)",
+  "wifi2_install": {
+    "method": "fastboot -s b8b252c5 flash unixnu kernel-update.sparse; flash boot_b marble_persistent_boot.img; fastboot boot marble_persistent_boot.img (no reboot command used)",
+    "fastboot_results": [
+      "unixnu sparse 71,544 KB sent/written OKAY",
+      "boot_b 55,508 KB sent/written OKAY",
+      "fastboot boot OKAY"
+    ],
+    "slot_after_flash": {
+      "current_slot": "b",
+      "slot_successful_b": "no",
+      "slot_unbootable_b": "no"
+    },
+    "boot_image_sha256": "bf87eed736967453a9d457987dad4e6f64de5a63de83aaf9adf45c2b84571c8f",
+    "root_manifest_calibrated_sha256": "6528405d4d5fcb0dfd47695378246197867ace93e8c0e9ff762235f0427e6e9b",
+    "precheck": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi2/persistent/install-backup/fastboot-flash-precheck.json"
+  },
+  "live_uptime_log_seconds": 1857.66208,
+  "results": {
+    "rtc": {
+      "verdict": "pass",
+      "details": "root_time.py sample: system_unix=1797508940.70, host_delta=0.487 s, provider_available=1, bridge_error=0; calibration preserved across fastboot install; lock screen Thursday, December 17 4:03"
+    },
+    "display_ui": {
+      "verdict": "pass",
+      "screenshots": [
+        "records/persistent-ios18-20261217-p0-all-ro-wifi2-lock.png",
+        "records/persistent-ios18-20261217-p0-all-ro-wifi2-home.png",
+        "records/persistent-ios18-20261217-p0-all-ro-wifi2-contextmenu.png",
+        "records/persistent-ios18-20261217-p0-all-ro-wifi2-wifi-settings.png"
+      ]
+    },
+    "wifi": {
+      "verdict": "pass_driver_scan",
+      "details": {
+        "kernel_stage": 7,
+        "endpoint": "110317cb",
+        "subsystem": "010817cb",
+        "bar": "60400000/200000",
+        "soc": "400c1211",
+        "subversion": "1016d0e1",
+        "runtime_stats": [
+          5,
+          0,
+          1801,
+          786559,
+          134217728,
+          59518336,
+          59518336,
+          0,
+          4,
+          0,
+          4,
+          19,
+          0,
+          12493004,
+          80,
+          2152202351
+        ],
+        "wifi_log_count": 496,
+        "scans": 4,
+        "bss_count": 19,
+        "last_ui_scan_logs": [
+          "wifi: UI scan dispatch channels=0 result=0",
+          "wifi: scan submitted channels=26 first=2412",
+          "wifi-net: scan result ... 16-19 results, 2.4/5 GHz"
+        ],
+        "processes_alive": [
+          "wifid pid44 state2",
+          "unixnu-wpa_supplicant pid38 state2"
+        ],
+        "amfi_violations": 0
+      }
+    },
+    "bluetooth": {
+      "verdict": "pass_controller_hci_userland_stable",
+      "details": {
+        "power_log": [
+          "[bluetooth] power=1 result=0 baud=3000000"
+        ],
+        "socket_log": [
+          "[bluetooth sk] connect unit=1 pid=89",
+          "[bluetooth sk] channel spec buf=1024 slots=63/63 pid=89 error=0",
+          "[bluetooth sk] TIOCSETA cflag=0x38b00 speed=3000000/3000000 accepted"
+        ],
+        "stats": {
+          "status": 2,
+          "error": 0,
+          "baud": 3000000,
+          "tx_bytes": 158506,
+          "rx_bytes": 21457,
+          "interrupts": 2153,
+          "timeouts": 0,
+          "clock_sleeps": 87,
+          "slot": 8,
+          "bank": 74,
+          "worker_stage": 4,
+          "line_errors": 0,
+          "dma_errors": 0,
+          "product": 19,
+          "soc": 1074532881,
+          "rom_patch": 33634534,
+          "power_bits": 3,
+          "owners": 3,
+          "malformed": 0,
+          "unmatched": 1,
+          "rx_dma": 1071,
+          "tx_dma": 1081
+        },
+        "processes_alive": [
+          "bluetoothd pid89 state2",
+          "unixnu-BlueTool pid133 state2",
+          "bluetoothuserd pid137 state2"
+        ],
+        "hci_link_events_sample": [
+          "tx 0x2041/0x2042 status 0 with rx completions",
+          "power request/result events status 0"
+        ],
+        "amfi_violations": 0,
+        "note": "Settings main did not show Bluetooth row in captured Settings screenshot; controller/userland HCI link is up and stable."
+      }
+    },
+    "audio": {
+      "verdict": "driver_path_active_acoustic_unverified",
+      "details": {
+        "kernel_logs": [
+          "MarbleAudio: output started 1",
+          "MarbleAudio: output stopped 1 wanted=0 up=1",
+          "MarbleAudio: output started 2"
+        ],
+        "speaker_hal_diag": {
+          "writes": 1317,
+          "frames": 674304,
+          "last_error": 0,
+          "input_peak": 2198,
+          "output_peak": 2198
+        },
+        "route": "Speaker device40 alive/running/out_stream=1/output_activity=1; active_port_types=pspk",
+        "acoustic_verified": false
+      }
+    },
+    "haptics": {
+      "verdict": "partial_hal_active_hardware_drive_failed",
+      "details": {
+        "hal_runtime_before": {
+          "ready": 1,
+          "opens": 1,
+          "writes": 145238,
+          "frames": 37181440,
+          "loud_frames": 20312,
+          "hardware_starts": 0,
+          "last_error": 3758097112,
+          "peak_pcm": 21338,
+          "active": 0,
+          "generation": 6
+        },
+        "hal_runtime_after_longpress": {
+          "writes": 170761,
+          "frames": 43715328,
+          "loud_frames": 20312,
+          "hardware_starts": 0,
+          "last_error": 3758097112
+        },
+        "route": "Actuator device36 alive/running/out_stream=1/output_activity=1; VirtualAudioDevice_Actuator device96 running=1; active_port_types=pspk only",
+        "kernel_stats_45_boost_status": "0x8001",
+        "finding": "System context menu opened but no new loud actuator samples; even startup loud samples failed drive with kIOReturnNotReady 0xE00002D8. Static comparison with qcom-hv-haptics.c found waitBoostReady called after boostVreg(true) (sees busy VREG_EN|FOLLOW_HW_EN) instead of before boost; also vmax step was 50mV (register 29=928mV) instead of HAP520 non-HV 32mV (register 45=1440mV). Both fixed in wifi3."
+      }
+    },
+    "camera": {
+      "verdict": "metal_errors_fixed_cameracaptured_still_exits",
+      "details": {
+        "exits": 310,
+        "interval_seconds": 5.5,
+        "exit": "namespace=0 code=0x100",
+        "metal_rows": [
+          "backboardd#0:driver error -5: MTLBinaryArchive is unsupported",
+          "cameracaptur#0..2:driver error -5: precompiled Apple pipeline library unsupported"
+        ],
+        "ambient_ro_att": 0,
+        "gpu_read_only": 0,
+        "note": "540/543 and 500 RO-ATT errors are gone; no camera driver/ISP in tree, so cameracaptured still exits code 1. Not masked/disabled."
+      }
+    },
+    "amfi": {
+      "verdict": "pass",
+      "launch_constraint_lines": 0,
+      "bluetooth_wifi_launch_constraint_lines": 0
+    }
+  },
+  "wifi3_candidate": {
+    "name": "p0-all-ro-wifi3",
+    "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi3",
+    "build_status": "built-static-verified-not-installed",
+    "reason": "kernel rebuild required for MarbleHaptics.cpp fix; device is now running iOS and reboot/flash requires manual return to fastboot",
+    "changes": [
+      "MarbleHaptics.cpp: vmaxStepMV 50->32 (HAP520 non-HV VMAX_MV_STEP_MV); waitBoostReady before boostVreg(true); write SPMI_PLAY before boostVreg(true) with amplitude set beforehand; quiet/drive active ordering mirrors qcom-hv-haptics.c"
+    ],
+    "kernel_source_sha256": "6b431d7f8273d2a3e0f94e229bb3b198632d2b445fb8c44c0b4726d5a8c2e6fb",
+    "kernel_base_sha256": "05a65a8508d267e6dc5af544782aca2ce23e27e4af8837261709b0e334e51962",
+    "kernel_window_sha256": "ac0a27b01f8212a388660e36814da41781a2391438bb047d90fec91f86f65976",
+    "root_manifest_sha256": "e8c39d807dbad062c83c338ff461ab4525a311d9078263f9d3b5e2f64e773cc0",
+    "root_manifest_preinstall_sha256": "5d71ca9a9c85c2457a0fe042712add2e44809f0cd3fc042c9b11880d6176d0e7",
+    "kernel_window_sha256_from_boot": "05a65a8508d267e6dc5af544782aca2ce23e27e4af8837261709b0e334e51962",
+    "boot_image_sha256": "798ef9dfcbe3ad8e5b76e35a0a0cdb22ad3c86da98010ca4f9b3e93efaf1f29d",
+    "sparse_sha256": "15b997058a327c14e190eea8d3d15a02418f1aa684db79a47e94f24587476cfd",
+    "sparse_path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi3/persistent/assets/kernel-update.sparse",
+    "artifacts": {
+      "marble_persistent_boot.img": {
+        "bytes": 56840192,
+        "sha256": "798ef9dfcbe3ad8e5b76e35a0a0cdb22ad3c86da98010ca4f9b3e93efaf1f29d"
+      },
+      "kernel.macho": {
+        "bytes": 60882944,
+        "sha256": "05a65a8508d267e6dc5af544782aca2ce23e27e4af8837261709b0e334e51962"
+      },
+      "merged.gpuaddon": {
+        "bytes": 54962024,
+        "sha256": "f1d275f25708f5a9ca6c4abf6536cee56c3cc23663af7af12ce88aa906fa24cb"
+      },
+      "KernelSeed.bin": {
+        "bytes": 73256960,
+        "sha256": "ac0a27b01f8212a388660e36814da41781a2391438bb047d90fec91f86f65976"
+      },
+      "root_manifest.bin": {
+        "bytes": 4096,
+        "sha256": "e8c39d807dbad062c83c338ff461ab4525a311d9078263f9d3b5e2f64e773cc0"
+      },
+      "volume.img": {
+        "bytes": 59768832,
+        "sha256": "f8d768f40f4e8265744873727a7f2fb8bdc597f1595d7c3763c6353665a6fdf6"
+      },
+      "firmware.bin": {
+        "bytes": 56824407,
+        "sha256": "65daa6c1791893965ebc413325ebcc8ac3760e1bfcface17797099012e4aa5ba"
+      },
+      "persistent-boot.json": {
+        "bytes": 6071,
+        "sha256": "63bc3b955a71876edcf4e1d3aa73331b27487c4dcbc8618a318276a229435a77"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.adt": {
+        "bytes": 80216,
+        "sha256": "63997787abca36d35429ca3028abbc081ff32bd04be2542d752217ca916d4108"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": {
+        "bytes": 81252,
+        "sha256": "a67811f17207edf5825223bf426813d946488edae50239beb05ae720db4c3cc0"
+      }
+    },
+    "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 enable-acsleep=1 marble-skip-setup=1 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 marble-wifi=4 marble-audio=2 no-lc=1 marble-wifi-service=1 marble-haptics=2 qbt=1 rootstage-runtime-usb=3 marble-native-services=0 cpus=7 smp=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1",
+    "boot_arg_checks": {
+      "no-lc=1": true,
+      "marble-wifi=4": true,
+      "marble-wifi-service=1": true,
+      "marble-audio=2": true,
+      "marble-haptics=2": true,
+      "qbt=1": true,
+      "rootstage-runtime-usb=3": true,
+      "marble-native-services=0": true
+    },
+    "gpu_addon_same_as_wifi2": "f1d275f25708f5a9ca6c4abf6536cee56c3cc23663af7af12ce88aa906fa24cb",
+    "kernel_layout_sha256": "1e94ca5bedd25a463f67faa5322df44b60741cf6bacd24e2dd9e386102849d81",
+    "next_install": "fastboot flash unixnu p0-all-ro-wifi3/persistent/assets/kernel-update.sparse; fastboot flash boot_b .../marble_persistent_boot.img; fastboot boot .../marble_persistent_boot.img (no reboot command)"
+  },
+  "blocked": [
+    "当前系统规则禁止任何重启/关机操作；设备已由本轮 fastboot 启动进入 p0-all-ro-wifi2，无法自行再次切回 fastboot 刷入 wifi3。需要用户手动切回 fastboot 后刷入 wifi3 并在真机验证 haptics 硬件驱动。"
+  ]
+}

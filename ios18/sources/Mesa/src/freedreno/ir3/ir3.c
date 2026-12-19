@@ -285,7 +285,13 @@ ir3_get_reg_independent_max_waves(struct ir3_shader_variant *v,
        * TODO: Could we spill branchstack or is there other way around?
        * Blob just explodes in such case.
        */
-      if (v->has_barrier && (max_waves < waves_per_wg)) {
+      /* A variable workgroup size is only bounded at dispatch time. Metal
+       * reports the bound through maxTotalThreadsPerThreadgroup, which the
+       * caller derives from info.max_waves, so the worst case must not end
+       * the host process.
+       */
+      if (v->has_barrier && (max_waves < waves_per_wg) &&
+          !v->local_size_variable) {
          mesa_loge(
             "Compute shader (%s) which has workgroup barrier cannot be used "
             "because it's impossible to have enough concurrent waves.",
@@ -297,7 +303,7 @@ ir3_get_reg_independent_max_waves(struct ir3_shader_variant *v,
        * guarantees between waves if there are more than 8 waves active.
        */
       if (v->cs.round_robin_mode && compiler->info->props.round_robin_errata) {
-         if (waves_per_wg > 8 && v->has_barrier) {
+         if (waves_per_wg > 8 && v->has_barrier && !v->local_size_variable) {
             mesa_loge(
                "Compute shader (%s) requires forward progress but uses more "
                "than 8 waves.",

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import plistlib
 import re
 from pathlib import Path
 import shutil
@@ -21,7 +22,9 @@ USB_AFFINITY = int(re.search(r'^#define MARBLE_USB_AFFINITY (0x[0-9a-fA-F]+)$',
     (DEVICE / 'package/MarblePkg/MarbleCpuOwnership.h').read_text(), re.M).group(1), 16)
 XNU_AFFINITIES = [value for value in range(0, 0x800, 0x100) if value != USB_AFFINITY]
 DARWIN_BOOT_ARGS_LIMIT = 1023  # DarwinBoot reserves 1024 bytes including the terminator.
-DEFAULT_DISABLED_JOBS = 'com.apple.CommCenter,com.apple.locationd'
+# Keep locationd enabled: CoreMotion, orientation and sensor clients depend on it.
+# CommCenter stays disabled because the cellular modem is not brought up on marble.
+DEFAULT_DISABLED_JOBS = 'com.apple.CommCenter'
 
 
 def runtime_hashes(addon):
@@ -115,7 +118,7 @@ def main():
                         help='Embed the kernel instead of loading KernelSeed from UFS')
     parser.add_argument('--hold-rootstage', action='store_true',
                         help='Wait for the RootStage continue command before entering XNU')
-    parser.add_argument('--usb-owner', choices=('firmware','kernel'), default='firmware',
+    parser.add_argument('--usb-owner', choices=('firmware','kernel'), default='kernel',
                         help='Controller owner while XNU runs; kernel ownership uses all eight CPUs')
     parser.add_argument('--vsync', type=int, default=120,
                         help='Display presentation cadence')
@@ -124,6 +127,8 @@ def main():
     parser.add_argument('--appsync-runtime', type=Path, help='Built 22H384 AppSync runtime directory')
     parser.add_argument('--wifi-runtime', type=Path, help='Signed iOS 18 supplicant and launchd cache')
     parser.add_argument('--haptics-runtime', type=Path, help='Signed 22H384 Actuator HAL and tuning overlay')
+    parser.add_argument('--camera-runtime', type=Path, help='Signed MediaCapture overlay with the H6ISP test-pattern plug-in (scripts/build_marble_camera.py)')
+    parser.add_argument('--slpi-firmware', type=Path, help='Directory with slpi2.mbn assembled from the stock slpi2.mdt/.bNN (tools/assemble_qcom_mdt_mbn.py)')
     parser.add_argument('--wifi-firmware', type=Path, help='WCN6855 firmware matching profiles/wifi-wcn6855-hw21.json')
     parser.add_argument('--bluetooth-runtime', type=Path, help='Signed BlueTool and launchd cache built from the baseline addon')
     parser.add_argument('--bluetooth-firmware', type=Path, help='Stock marble Bluetooth firmware matching firmware/bluetooth/manifest.json')
@@ -204,7 +209,7 @@ def main():
     if hashlib.sha256(kernel.read_bytes()).hexdigest() != baseline['candidate_sha256']:
         raise ValueError('Kernel differs from the current prelink report')
     inherit_addon = candidate is not None and not any((
-        args.gpu_addon, args.appsync_runtime, args.wifi_runtime, args.haptics_runtime,
+        args.gpu_addon, args.appsync_runtime, args.wifi_runtime, args.haptics_runtime, args.camera_runtime, args.slpi_firmware,
         args.wifi_firmware, args.bluetooth_firmware, args.video_firmware,
     ))
     if inherit_addon:
@@ -220,9 +225,9 @@ def main():
     directories = []
     bluetooth_runtime = None
     if args.bluetooth_runtime:
-        if (not candidate or not args.temporary or 'qbt=1' not in candidate['boot_args'].split()
-                or not (inherit_addon or args.gpu_addon) or args.wifi_runtime):
-            parser.error('--bluetooth-runtime requires a temporary Bluetooth-enabled baseline and matching addon')
+        if (not candidate or 'qbt=1' not in candidate['boot_args'].split()
+                or not (inherit_addon or args.gpu_addon)):
+            parser.error('--bluetooth-runtime requires a Bluetooth-enabled baseline and matching addon')
         runtime = args.bluetooth_runtime.resolve()
         bluetooth_runtime = json.loads((runtime / 'report.json').read_text())
         expected_files = {'bin/unixnu-BlueTool', 'xpc/launchd.plist', 'xpc/launchd.plist.sig'}
@@ -251,6 +256,15 @@ def main():
         for relative, digest in wifi_runtime['files'].items():
             if hashlib.sha256((args.wifi_runtime / relative).read_bytes()).hexdigest() != digest:
                 raise ValueError('Wi-Fi runtime differs from build: ' + relative)
+        if bluetooth_runtime:
+            cache = plistlib.loads((args.wifi_runtime / 'xpc/launchd.plist').read_bytes())
+            programs = {(job.get('ProgramArguments') or [None])[0]
+                        for job in cache.get('LaunchDaemons', {}).values()}
+            required = {'/usr/libexec/unixnu-BlueTool', '/usr/libexec/bluetoothd',
+                        '/usr/libexec/unixnu-wpa_supplicant'}
+            if not required <= programs:
+                raise ValueError('Wi-Fi launchd cache does not preserve the Bluetooth jobs; '
+                                 'build Wi-Fi with --base-cache pointing at the Bluetooth runtime')
         for prefix, relative in wifi_runtime['directories'].items():
             directories += [prefix, args.wifi_runtime / relative]
         args.kernel_arg.append('marble-wifi-service=1')
@@ -267,6 +281,23 @@ def main():
         for prefix, relative in haptics_runtime['directories'].items():
             directories += [prefix, args.haptics_runtime / relative]
         args.kernel_arg.append('marble-haptics=2')
+    camera_runtime = None
+    if args.camera_runtime:
+        camera_runtime = json.loads((args.camera_runtime / 'report.json').read_text())
+        if (camera_runtime['target'], camera_runtime['build']) != ('ios18', '22H384'):
+            raise ValueError('Camera runtime must target 22H384')
+        for relative, digest in camera_runtime['files'].items():
+            if hashlib.sha256((args.camera_runtime / relative).read_bytes()).hexdigest() != digest:
+                raise ValueError('Camera runtime differs from build: ' + relative)
+        for prefix, relative in camera_runtime['directories'].items():
+            directories += [prefix, args.camera_runtime / relative]
+        args.kernel_arg.append('marble-camera=1')
+    if args.slpi_firmware:
+        image = args.slpi_firmware / 'slpi2.mbn'
+        if not image.is_file() or image.stat().st_size < 1024 * 1024:
+            raise ValueError('SLPI firmware directory must hold the assembled slpi2.mbn: ' + str(args.slpi_firmware))
+        directories += ['firmware/slpi', args.slpi_firmware.resolve()]
+        args.kernel_arg.append('marble-slpi=' + str(next((int(v.split('=', 1)[1]) for v in args.kernel_arg if v.startswith('marble-slpi=')), 3)))
     wifi_firmware = None
     if args.wifi_firmware:
         wifi_firmware = json.loads((DEVICE / 'profiles/wifi-wcn6855-hw21.json').read_text())
@@ -438,6 +469,12 @@ def main():
         module += b''.join(value + bytes([2, 0, 0, 0]) for value in hashes)
         if module not in modules:
             modules.append(module)
+    if camera_runtime:
+        hashes = sorted({bytes.fromhex(value) for value in camera_runtime['cdhashes']})
+        module = struct.pack('<I16sI', 2, hashlib.sha256(b''.join(hashes)).digest()[:16], len(hashes))
+        module += b''.join(value + bytes([2, 0, 0, 0]) for value in hashes)
+        if module not in modules:
+            modules.append(module)
     if bluetooth_runtime:
         hashes = sorted({bytes.fromhex(value) for value in bluetooth_runtime['cdhashes']})
         expected_hashes = 3 if bluetooth_runtime.get('daemon_input_sha256') else 2
@@ -473,6 +510,31 @@ def main():
             product[1].append(haptics)
         haptics[0].update({'supports-3rd-party-haptics': struct.pack('<I', 1),
                            'closed-loop': struct.pack('<I', 1)})
+    if camera_runtime:
+        # 22H384 MobileGestalt still-camera (_MobileGestalt_get_cameraCapability,
+        # key token nv4RoLkNoPT0/rsO8Yaiew = MD5("MGCopyAnswerstill-camera") base64)
+        # does not test /product/camera: it returns true when
+        # IODeviceTree:/arm-io/isp has camera-front or a 4-byte camera-rear
+        # property whose value is nonzero (verified by disassembly of
+        # 0x19eaf2838 -> 0x19eae10ac -> 0x19eadded8 -> 0x19eadd120).
+        # Apple's 22H384 n841ap tree has both properties on /arm-io/isp.
+        # Without them SBApplicationRestrictionController hides Camera.app
+        # (SBAppTags=still-camera). Keep /product/camera for tree parity too.
+        armio = next(node for node in tree[1] if node[0].get('name') == b'arm-io\0')
+        isp = next((node for node in armio[1] if node[0].get('name') == b'isp\0'), None)
+        if isp is None:
+            isp = ({'name': b'isp\0'}, [])
+            armio[1].append(isp)
+        isp[0].update({'camera-front': struct.pack('<I', 1),
+                       'camera-rear': struct.pack('<I', 1)})
+        product = next((node for node in tree[1] if node[0].get('name') == b'product\0'), None)
+        if product is None:
+            product = ({'name': b'product\0'}, [])
+            tree[1].append(product)
+        camera = next((node for node in product[1] if node[0].get('name') == b'camera\0'), None)
+        if camera is None:
+            camera = ({'name': b'camera\0'}, [])
+            product[1].append(camera)
     if wifi_runtime:
         armio = next(node for node in tree[1] if node[0].get('name') == b'arm-io\0')
         chosen = next(node for node in tree[1] if node[0].get('name') == b'chosen\0')
@@ -496,6 +558,19 @@ def main():
             armio[1].append(bluetooth)
         bluetooth[0].update({'transport-encoding': struct.pack('<I', 1),
                              'transport-speed': struct.pack('<I', 3000000)})
+        # libMobileGestalt (22H384) answers the bluetooth capability from
+        # /chosen/mac-address-bluetooth0 and caches it on Data at first query,
+        # before MarbleBluetooth publishes the address at runtime. Publish the
+        # same unique-chip-id derived address statically, as Wi-Fi does.
+        chosen = next(node for node in tree[1] if node[0].get('name') == b'chosen\0')
+        seed = chosen[0]['unique-chip-id']
+        hashed = 0xcbf29ce484222325
+        for value in b'unixnu-bluetooth' + seed:
+            hashed = ((hashed ^ value) * 0x100000001b3) & 0xffffffffffffffff
+        address = bytearray(hashed.to_bytes(8, 'little')[:6])
+        address[0] = (address[0] & 0xfe) | 2
+        chosen[0]['mac-address-bluetooth0'] = bytes(address)
+        bluetooth[0]['local-mac-address'] = bytes(address)
     cpus = next(node for node in tree[1] if node[0].get('name') == b'cpus\0')
     template = cpus[1][0][0]
     cpus[1][:] = [({**template, 'name': f'cpu{index}\0'.encode(),

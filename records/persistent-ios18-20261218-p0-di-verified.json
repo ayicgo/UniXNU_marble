@@ -1,0 +1,71 @@
+{
+ "schema": "unixnu-marble-verification-v1",
+ "recorded_at": "2026-12-18 22:40 CST",
+ "device": {
+  "model": "Redmi Note 12 Turbo (marble)",
+  "soc": "SM7475-AB V53",
+  "ram_gib": 16,
+  "os": "iOS 18.7.11 22H384",
+  "fastboot_serial": "b8b252c5",
+  "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+  "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+ },
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "current_changed": false,
+ "image": "p0-di (kernel 88a98a32, assets native-metal/p0-di/persistent/assets)",
+ "flashed": [
+  "unixnu",
+  "boot_b",
+  "--set-active=b",
+  "fastboot boot"
+ ],
+ "boot": {
+  "apple_usb_enumerated": true,
+  "cores": 8,
+  "cameracaptured_pid": 57,
+  "probe_pid": 48
+ },
+ "logs": [
+  "/tmp/p0di2.logarchive",
+  "/tmp/p0di2_show.txt",
+  "/tmp/p0di.logarchive"
+ ],
+ "verified": [
+  "06:22:22.064 kernel [cam] ios: AppleH6CamIn published, surface grant",
+  "diagnostics ioregistry --ioclass IOSurfaceRoot: NativeSandboxGrantProcess = cameracaptured,mediaserverd,marble-probe",
+  "06:22:43.581 probe layout-state handler wrapped; probe layout-state: app 1->2",
+  "06:22:43.599 captureSession_updateRunningCondition bg:0 shouldRun:1; captureSession_startRunningInternal sessionShouldRun: 1; Idle -> Starting Running",
+  "06:22:43.681 FigCaptureFrameCounter First frame! (source node + Video Data Remote Queue Sink)",
+  "06:22:43.702 marble-probe FigCaptureFrameCounter First frame! (Marble Camera Test Pattern -> AVCaptureVideoDataOutput)",
+  "06:22:43.703/713/746 capture: frame 1/2/3; 100 @46.983; 200 @50.316; 300 @53.646; 400 @56.983; 500 @00.316; 600 @03.649",
+  "06:23:03.815 probe capture: session frames=604 running=1 interrupted=0 (20.11 s -> 30.0 fps)"
+ ],
+ "regression_checks": {
+  "IOSurfaceRootUserClient_occurrences": 0,
+  "FigRemoteQueue_occurrences": 0,
+  "marble_probe_failed_MACF_occurrences": 0,
+  "probe_other_stages": "hid0..4, motion accel=0 gyro=1 mag=0, avcapture video devices=0 auth=3"
+ },
+ "nonfatal_errors": [
+  "MultipleOutputSupportEnable err=-12787",
+  "VideoOutputHandlers err=-12780 x6",
+  "MemoryPoolID err=-12787",
+  "sensorIDDictionary != NULL (BWFigVideoCaptureDevice.m:2680)",
+  "(portType && sensorIDString) (BWFigVideoCaptureStream.m:782)",
+  "CMIOExtensionFigCaptureStream ! stream->streaming (06:23:03.848)",
+  "FigCaptureSession storage && !storage->invalid (06:23:03.856)",
+  "FigCaptureDevice _setProperty failed (06:23:03.851)"
+ ],
+ "not_seen_this_boot": [
+  "com.apple.camera session (bwGraph.graph -12780 issue remains open)"
+ ],
+ "next": [
+  "com.apple.camera bwGraph.graph -12780: SetConfiguration posts ConfigurationDidBecomeLive without buildGraph; commitInflightConfiguration says no configuration to commit; static check of FigCaptureSession.m:10457 path",
+  "internal sensors (APPS-side FastRPC listener/sensorspd) and real camera hardware (CCI/CSIPHY/CSID/IFE): compare against UniXNU official + sheng-ref/nuwa/whyred/sm7475-common",
+  "thermal/jank/display leftovers; baseband"
+ ],
+ "records": [
+  "docs/HANDOFF-2026-12-18-p0-dg.md",
+  "docs/verification-index.md"
+ ]
+}

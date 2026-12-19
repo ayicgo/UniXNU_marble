@@ -14,7 +14,7 @@ import importlib.util
 
 DEVICE = Path(__file__).resolve().parents[1]
 
-def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, virtual_actuator=False, speaker_transport='builtin', routing_trace=False, route_snapshots=False):
+def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, speaker_transport='builtin', routing_trace=False, route_snapshots=False):
     output.mkdir(parents=True, exist_ok=True)
     ios = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
     mac = Path(subprocess.check_output(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], text=True).strip())
@@ -35,7 +35,7 @@ def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, virtual_ac
             (headers / name).symlink_to(mac / 'System/Library/Frameworks/CoreAudio.framework/Headers' / name)
         subprocess.run(['xcrun', 'clang', '-target', 'arm64e-apple-ios18.0', '-isysroot', ios,
             '-I', temporary, '-I', str(DEVICE / 'package'), '-O2', '-g0', '-Wall', '-Wextra', '-Werror',
-            '-bundle', '-fvisibility=hidden', *(['-DMARBLE_VIRTUAL_ACTUATOR=1'] if virtual_actuator else []),
+            '-bundle', '-fvisibility=hidden',
             *(['-DMARBLE_AUDIO_ROUTE_SNAPSHOTS=1'] if route_snapshots else []),
             *(['-DMARBLE_AUDIO_ROUTE_TRACE=1'] if routing_trace else []),
             *(['-DMARBLE_HAPTIC_SERVER_DIAGNOSTICS=1', '-lobjc'] if diagnostic_probe else []),
@@ -105,8 +105,8 @@ def build(os_root, output, diagnostic_probe=False, wifi_runtime=None, virtual_ac
         for relative in directories.values() for path in sorted((output / relative).rglob('*')) if path.is_file()}
     report = {'target': 'ios18', 'build': '22H384', 'directories': directories, 'files': files,
         'cdhashes': cdhashes, 'diagnostic_probe': diagnostic_probe,
-        'device_uid': 'VirtualAudioDevice_Actuator' if virtual_actuator else 'Actuator',
-        'virtual_actuator': virtual_actuator, 'sample_rate': 48000, 'pcm': 'PCM16 mono HAL and kernel',
+        'device_uid': 'Actuator', 'actuator_port': 'pact',
+        'sample_rate': 48000, 'pcm': 'PCM16 mono HAL and kernel',
         'speaker_transport': speaker_transport,
         'routing_trace': routing_trace, 'route_snapshots': route_snapshots or diagnostic_probe,
         'source_sha256': {str(path.relative_to(DEVICE)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -125,10 +125,9 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--diagnostic-probe', action='store_true')
     parser.add_argument('--wifi-runtime', type=Path)
-    parser.add_argument('--virtual-actuator', action='store_true')
     parser.add_argument('--speaker-transport', choices=('builtin', 'thunderbolt'), default='builtin')
     parser.add_argument('--route-snapshots', action='store_true', help='Capture HAL routes in memory without a probe daemon')
     parser.add_argument('--routing-trace', action='store_true')
     args = parser.parse_args()
     build(args.os_root.resolve(), args.output.resolve(), args.diagnostic_probe,
-          args.wifi_runtime.resolve() if args.wifi_runtime else None, args.virtual_actuator, args.speaker_transport, args.routing_trace, args.route_snapshots)
+          args.wifi_runtime.resolve() if args.wifi_runtime else None, args.speaker_transport, args.routing_trace, args.route_snapshots)

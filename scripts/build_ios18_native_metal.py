@@ -283,6 +283,9 @@ def main():
     parser.add_argument('--no-seed-pack', action='store_true', help='Omit air-cache.nmpack from bundle')
     parser.add_argument('--output', type=Path, default=OUT_ROOT / 'userspace',
                         help='Directory for this signed userspace candidate')
+    parser.add_argument('--wallpaper-os-root', type=Path,
+                        help='22H384 OS root; merge panel-sized wallpaper and event-timing resources '
+                             '(required by SystemOS preparation) into the addon')
     args = parser.parse_args()
 
     sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
@@ -408,6 +411,13 @@ def main():
 
     addon_out = out_dir / 'metal.gpuaddon'
     pack_addon(final_entries, addon_out)
+    wallpaper = None
+    if args.wallpaper_os_root:
+        import tomllib
+        from build_ios18_arm64e import PROFILE
+        from prepare_ios18_wallpaper import prepare_wallpaper
+        identity = tomllib.loads(PROFILE.read_text())['ui_identity']
+        wallpaper = prepare_wallpaper(addon_out, args.wallpaper_os_root, identity, OUT_ROOT / 'wallpaper-cache')
     addon_bytes = addon_out.stat().st_size
     if addon_bytes > 63 * 1024 * 1024:
         raise RuntimeError(
@@ -438,6 +448,8 @@ def main():
         cdhashes=dict(cdhash=bundle_cdhash, phone_ui_cdhash=phone_ui_cdhash),
         sources=dict(NativeMetal=nm_rev),
     )
+    if wallpaper:
+        manifest.update(wallpaper=str(wallpaper), publish=True)
     (out_dir / 'userspace.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(json.dumps(manifest, indent=2))
 

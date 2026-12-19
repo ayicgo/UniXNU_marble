@@ -1,0 +1,74 @@
+{
+  "schema": "unixnu-marble-verification-v1",
+  "recorded_at": "2026-12-18 19:45 CST",
+  "device": {
+    "model": "Redmi Note 12 Turbo (marble)",
+    "soc": "SM7475-AB V53",
+    "ram_gib": 16,
+    "product": "iPhone18,1 (documented identity; live usbmux reports ProductType iPhone16,2)",
+    "os": "iOS 18.7.11 22H384",
+    "data_gib": 128,
+    "fastboot_serial": "b8b252c5",
+    "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+  },
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "current_changed": false,
+  "device_state_at_record": {
+    "fastboot_devices": "empty (source FOX/env.sh; fastboot not present in PATH)",
+    "apple_usb": "enumerated p0-dd iOS 18.7.11 22H384; ProductType=iPhone16,2; diagnostics/processes/ioregistry usable",
+    "reboot_or_shutdown_performed": false,
+    "note": "Device was assumed to be in fastboot but live probes show Apple USB iOS; no restart/shutdown operation was executed."
+  },
+  "camera_capability_correction": {
+    "status": "static_root_cause_corrected_and_candidate_built_not_flashed",
+    "supersedes": "records/persistent-ios18-20261218-p0-dd-live-p0-de-candidate.json camera.missing_icon_root_cause and the first /product/camera-only hypothesis",
+    "mg_key_token_proof": "base64(md5('MGCopyAnswer'+'still-camera')) without padding == 'nv4RoLkNoPT0/rsO8Yaiew'; _MobileGestalt_get_cameraCapability wrapper at 0x19eb0e474 passes that key",
+    "real_mg_table_entry": "entry #573 key token nv4RoLkNoPT0/rsO8Yaiew maps to function 0x19eaf2838 (NOT 0x19eae3724, which tests /product/camera property photos-live-video-rendering)",
+    "actual_still_camera_logic": [
+      "0x19eaf2838 first calls 0x19eb0ae98('isp','camera-front'); if the /arm-io/isp entry exposes camera-front it returns true",
+      "otherwise 0x19eae10ac tests property token 'X9NA3D+PguwY0i0Uffl07Q' == base64(md5('MGCopyAnswer'+'camera-rear')) on IODeviceTree:/arm-io/isp",
+      "0x19eadded8 -> 0x19eadd120 iterates IORegistryEntryPropertyKeys, prefilters first char 0x63 ('c'), hashes each property name with MD5('MGCopyAnswer'+name) + base64, and requires matching property value as 4-byte CFData whose uint32 is nonzero",
+      "Apple 22H384 n841ap /arm-io/isp has camera-front=0x00000001 and camera-rear=0x00000001"
+    ],
+    "why_camera_icon_missing": "p0-dd live IODeviceTree from diagnostics ioregistry contains /device-tree/arm-io with only intc,wlan,bluetooth and no /arm-io/isp; /product/camera is also absent. Therefore still-camera=false, SBApplicationRestrictionController excludes still-camera from _enabledTags/visibleTags, and SpringBoard hides Camera.app even though com.apple.camera is registered and staged/visible.",
+    "fix_in_pack_script": "scripts/pack_ios18_ufs.py adds /arm-io/isp with camera-front=1 and camera-rear=1 (4-byte LE uint32) when --camera-runtime is supplied; /product/camera node kept for tree parity but explicitly not the still-camera source. Script sha256 217eab0d9cce06442947547a29f28cf9e32ec2e9cd84ad3d376a7dc16b11eb78; py_compile passed.",
+    "cache_refresh": "p0-df boot_args add marble-refresh-display-cache=1 so MarbleSetupPolicy.refreshDisplayCache moves the three MobileGestalt cache plists before SpringBoard, preventing cached still-camera=false from persisting."
+  },
+  "p0_df_candidate": {
+    "status": "built_and_static_verified_not_flashed",
+    "supersedes": "p0-de (not flashed; its root_manifest lost RTC calibration bytes and it did not include /arm-io/isp camera properties)",
+    "build_inputs": "p0dc-root kernel.fileset.macho (unchanged), camera-p0de runtime, --usb-owner kernel, --camera-runtime camera-p0de, --haptics-runtime hal-p0cf, --slpi-firmware, bluetooth/wifi runtime/firmware, --kernel-arg marble-refresh-display-cache=1, --kernel-arg marble-sensors=2, --kernel-arg cpu_boot_timeout_secs=30",
+    "boot_args_bytes": 967,
+    "artifacts_sha256": {
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "merged.gpuaddon": "fce4e30d7e4091039f5ba62b2c8af089e5bfb82c3d3cb63edcd7cc0ef60472f6",
+      "KernelSeed.bin": "cf72357a42d0d5209c5306e63a852ef75bb9fcb86f62b024a849bdd0d3a15612",
+      "root_manifest.bin": "cb3fb93fab2e04e9f4853fd11d04ba0be7fba5dcb31bc14ddcdf7dab984da6bf",
+      "kernel-update.sparse": "5faba67a7d44375544b77e61790f03b4e92c72a003d6a6275f3376919af0dd0a",
+      "marble_persistent_boot.img": "db429e56d4a08a5d4cccf36cfb695757b0eb5224979d64d2a081075aac3a5ed1",
+      "firmware.bin": "93f1742ba1a7cd914cc6a019ef240eaaf8f47bc312e93c15a7e078c435671ccc",
+      "volume.img": "e9dc51856afd17bcc0d01a027ee313d1a63bff747223837496f2f9b95985684d",
+      "kernel.macho.adt": "6a7d1cf2dea839d35a07441b38066857471e2908af8f73196b40fcea748e6028",
+      "persistent-boot.json": "12c58773264aaefb56f69f32053668cce490688f2d56aea1a00fa8e898a98914"
+    },
+    "rtc_calibration": "root_manifest.bin[1024:1048] restored to 4d42525443414c31c76e0f66000000003891f099ffffffff and header sha256 recomputed; p0-de had zeros there",
+    "static_checks": [
+      "py_compile scripts/pack_ios18_ufs.py passed",
+      "ADT path /device-tree/arm-io/isp has name=isp, camera-front=01000000, camera-rear=01000000",
+      "ADT path /device-tree/product/camera exists with name=camera",
+      "volume.img contains one camera-front and one camera-rear token",
+      "boot_args length 967 <= DarwinBoot 1023-byte limit; includes marble-refresh-display-cache=1"
+    ]
+  },
+  "internal_sensors": {
+    "status": "real_sensor_data_not_available",
+    "unchanged": true,
+    "note": "SLPI/SSC service 400 reachable but 8 SUID queries return 0; no mature repo provides sensorspd FastRPC listener; not attempted blindly."
+  },
+  "thermal_lag_display": {
+    "status": "no_new_runtime_change_this_round",
+    "note": "Actuator silent-run skip (p0-cf), 8-core Apple USB and prior fixes remain; remaining nonfatal MTLBinaryArchive/precompiled pipeline logs and sensor/camera hardware bring-up still open."
+  },
+  "next_required_step": "Device must be put into fastboot (currently p0-dd Apple USB iOS); then flash p0-df: verify SHA256, fastboot flash unixnu kernel-update.sparse, fastboot flash boot_b marble_persistent_boot.img, fastboot boot marble_persistent_boot.img; verify 8 cores, locationd, marble-sensors=2 rotation, Camera icon appears with still-camera=true after MG cache refresh, camera-p0de probe frames/background hook, lskdd absent."
+}

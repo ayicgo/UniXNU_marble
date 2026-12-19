@@ -1,0 +1,224 @@
+{
+  "schema": "fox-marble-ios18/p0-all-peripherals-fix/v1",
+  "generated_at": "2026-12-17T19:40:00+08:00",
+  "status": "candidate-built-static-verified-not-installed",
+  "current_unchanged": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "device_running": "p0-all (boot_b, kernel phase; no reboot/flash permitted this turn)",
+  "candidate": {
+    "name": "p0-all-ro-wifi",
+    "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi",
+    "artifacts": {
+      "marble_persistent_boot.img": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/marble_persistent_boot.img",
+        "bytes": 56840192,
+        "sha256": "17246f48c75d0c98e3deeb52963be3028add640deef21c89e9824b81be292510"
+      },
+      "kernel.macho": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/kernel.macho",
+        "bytes": 60882944,
+        "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+      },
+      "merged.gpuaddon": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/merged.gpuaddon",
+        "bytes": 54961976,
+        "sha256": "8a3c44facaa30c0000992e5b9b525d35a93300d707544d22ca0c6b30f8f80c01"
+      },
+      "KernelSeed.bin": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/KernelSeed.bin",
+        "bytes": 73256960,
+        "sha256": "2d22ec296110a448ca567b3a4fabf0643b9991310386abcc58d96e08f0d6a3c9"
+      },
+      "root_manifest.bin": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/root_manifest.bin",
+        "bytes": 4096,
+        "sha256": "e3ce2cb4ef708bc378d705ff503ef474c1ff3ec2702cceaff3e4da4106c21a0e"
+      },
+      "volume.img": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/volume.img",
+        "bytes": 59768832,
+        "sha256": "2c190c966c087248a88042aa77ebe4d3f8ad3e1c17e6ac47bc603559fa77834f"
+      },
+      "firmware.bin": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/firmware.bin",
+        "bytes": 56825414,
+        "sha256": "6fd208ba7ee24c791db8dbb987bec8161482a7ff8948881283d97769267a1afc"
+      },
+      "persistent-boot.json": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/persistent-boot.json",
+        "bytes": 6199,
+        "sha256": "534e3e1a46e9b14743746d8d2cb3e482c6515ae7914238d6a8322945173359c6"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.adt": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.adt",
+        "bytes": 80216,
+        "sha256": "63997787abca36d35429ca3028abbc081ff32bd04be2542d752217ca916d4108"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.trustcache",
+        "bytes": 81176,
+        "sha256": "ce9b5fb2c484b34ad08cda5c5196357714805751c97030520916a9b43c29bc59"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.gpuaddon": {
+        "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.gpuaddon",
+        "bytes": 54961976,
+        "sha256": "8a3c44facaa30c0000992e5b9b525d35a93300d707544d22ca0c6b30f8f80c01"
+      }
+    },
+    "boot_args_tail": "marble-wifi=4 marble-audio=2 marble-wifi-service=1 marble-haptics=2 qbt=1",
+    "addon_entries": 743,
+    "launchd_jobs": 629,
+    "merged_launchd_cache_sha256": "52ae5228e99f0a3fb492d776a8169cbebd34d65965b9892a7e6f4ee5e313399e",
+    "adt": {
+      "bluetooth": {
+        "transport-encoding": 1,
+        "transport-speed": 3000000
+      },
+      "wlan": {
+        "compatible": "qcom,wcn6855",
+        "local-mac-address": "caf9973e6d2d"
+      },
+      "chosen_mac_address_wifi0": "caf9973e6d2d",
+      "unique-chip-id": "615e3f2d1a7b4e9c",
+      "product_haptics": {
+        "supports-3rd-party-haptics": 1,
+        "closed-loop": 1
+      }
+    },
+    "trustcache_modules": 7,
+    "runtimes": {
+      "hal": {
+        "report": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/hal/report.json",
+        "binary": {
+          "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/hal/hal/MarbleHaptics.driver/MarbleHaptics",
+          "bytes": 105184,
+          "sha256": "cb70c61d9f8fbb1260bef35855399a6b956441fee9e66605968ba7dd110a9d9e"
+        },
+        "cdhashes": [
+          "7ed78c79ea57edb6ae95824054ca0fb52b83bffb"
+        ],
+        "device_uid": "Actuator",
+        "actuator_port": "pact",
+        "source_sha256": {
+          "hal/MarbleHapticsPlugIn.c": "07c991d0df4abfc9a6a01a2632dfff44479778426f610e3462009e6687809066",
+          "package/MarbleHapticsAbi.h": "5274f52d0edd40650a63578d9c6aeec03c6dd39bfe600ac40fb59a56bd5cd4d9",
+          "package/audio/MarbleSpeakerAbi.h": "8b8ee30c1685972dd2efdc8c8bccbef6f6ef808c249fa6ecc9db3987d33deb85",
+          "hal/MarbleAudioIOERecovery.inc": "955e565dac5ce1afd2f62e6bb1621fd1f90c5c4aca0bf4090c185ec7309c8bf0",
+          "hal/MarbleAudioRouteSnapshots.inc": "6c37f820c80e619c53dbf72d6b9ce3dc734993c1b9f883e803c3fbfed3d50717"
+        }
+      },
+      "wifi": {
+        "report": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/wifi/report.json",
+        "cdhashes": [
+          "22bee3d5713f7172d5072f8c7c8dcad5ffebef56",
+          "da2a162c1af4a19c02e20bea4e5e2aa050373efc"
+        ],
+        "files": {
+          "bin/unixnu-wpa_supplicant": "84211a69ff84b5576eef653a9b02bded650fb292ce2428b5287fe4fab3e0ea58",
+          "etc/wifi/wpa_supplicant.conf": "e9c9e9cbef32ebce39046df848cfeb29ac00e96511b31c422d47763a5312532f",
+          "daemons/org.unixnu.wifi.supplicant.plist": "0aa067d98d220823a2eec2a1b66591f3620988af1428efc137d56f5d824e49c9",
+          "xpc/launchd.plist": "52ae5228e99f0a3fb492d776a8169cbebd34d65965b9892a7e6f4ee5e313399e",
+          "xpc/launchd.plist.sig": "5384f4cf63731a4df768be0d459138482546c6a304bb90890cfa1e77eb428862"
+        }
+      },
+      "bluetooth": {
+        "report": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/bluetooth/report.json",
+        "baseline_addon": "2413987e6797b8782d0c419f285cfbac373f10c6d32ddb2556acd4443cd155b0",
+        "cdhashes": [
+          "183e3b5d636ecb35eaf910d1add8fd0aeb2c5c6f",
+          "7fbeb6b9eade4884af1bcf24091de366bdfdb27e",
+          "786c8df25ec5275974c2f4beda510817943a6064"
+        ],
+        "files": {
+          "bin/unixnu-BlueTool": "106f6858ea107f7c55a5269d8b342786d9ea7d6d6f58a55e13b088b9828f1e12",
+          "bin/bluetoothd": "a6194d91878e2f14b5059333b27c78356a8bb726abc8e8855406439560da4749",
+          "xpc/launchd.plist": "08d0afe4d35bae4d9b247bba64783e16e7c7fc60b50f9cdda4df8ace35e7603e",
+          "xpc/launchd.plist.sig": "a23d7fc282a35a73a95609941acdcfafe9d3cbe52f1390097de5efb2c3ba6ee6"
+        }
+      }
+    },
+    "firmware": {
+      "bluetooth": {
+        "source": "https://media.githubusercontent.com/media/crdroidandroid/proprietary_vendor_xiaomi_marble/16.0/radio/bluetooth.img (Git LFS)",
+        "image_sha256": "81ff73dedb459a13708592b216a729b6c09641c9fe6ca320131e636a484665c0",
+        "image_bytes": 2240512,
+        "manifest_sha256": "7f91acd763b7f23b8e70c269dcc2956731729141dbb29e861989223541b6b37a",
+        "files_matched": 112,
+        "extra_images_files": [
+          "hpbtfw20.ver"
+        ],
+        "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/bluetooth-firmware"
+      },
+      "wifi": {
+        "source": "jsDelivr endlessm/linux-firmware qca WCN6855 hw2.0 (shared hw2.1)",
+        "files_matched": 5,
+        "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/wifi-firmware"
+      }
+    }
+  },
+  "fixes": {
+    "rtc": {
+      "status": "synced-live-persistence-unverified-after-reboot",
+      "system_utc": "2026-12-17T10:54:43Z",
+      "provider_unix": 1797504883,
+      "firmware_unix": 1797504883,
+      "calibration_write_status": 1,
+      "command": "root_time.py sync --kernel native-metal/p0-all/persistent/assets/kernel.macho"
+    },
+    "bluetooth": {
+      "status": "fixed-statically-packed",
+      "root_cause": "p0-all lacked bluetooth runtime, 112 qca firmware files and /arm-io/bluetooth ADT node with transport-encoding/speed",
+      "fix": "fetched all 112 firmware files matching manifest; rebuilt runtime against baseline addon 2413987e; pack embeds runtime + firmware/qca + ADT node + qbt=1"
+    },
+    "haptics": {
+      "status": "fixed-statically-unit-tested-packed",
+      "root_cause": "virtual-actuator HAL impersonated VirtualAudioDevice_Actuator UID with transport Virtual; 22H384 VirtualAudio enumerates physical HAL devices and reads dacp array of CFNumber port IDs then ptyp on each port; live p0-all propertyTrace showed no dacp/ptyp query, Actuator UID lookup=0, duplicate VAD=96 with active_port_types only pspk",
+      "fix": "HAL device stays UID=Actuator/BuiltIn; exposes dacp=[kActuator=2] (CFPropertyList) and ptyp=pact; removed --virtual-actuator; host unit test confirms UID/translate/dacp/ptyp/tran"
+    },
+    "audio": {
+      "status": "enabled-in-candidate-unverified",
+      "boot_arg": "marble-audio=2",
+      "note": "requires device boot; 11-11 lock-screen audio loss/crash risk remains to be checked"
+    },
+    "wifi": {
+      "status": "fixed-statically-packed",
+      "note": "5 firmware files, runtime 5 files, merged launchd cache preserving Bluetooth+WiFi jobs"
+    },
+    "camera_ro": {
+      "status": "packed-inherited-from-p0-all-ro-unverified"
+    }
+  },
+  "live_observation_p0_all": {
+    "capture": "/tmp/hap_live/haptics.json (usb read-only during this turn)",
+    "vaRecoveryStats": [
+      1,
+      3,
+      1,
+      2,
+      0,
+      0,
+      0,
+      120,
+      1852797029,
+      2,
+      0,
+      2,
+      3,
+      391,
+      2,
+      2
+    ],
+    "hostActuatorID": [
+      36
+    ],
+    "route_snapshot": "Actuator lookup=0; VirtualAudioDevice_Actuator device=96 alive=1 running=0 output_streams=1; active_port_types=[1886613611,0] (pspk only)",
+    "haptics_runtime_kernel": {
+      "ready": 1,
+      "opens": 1,
+      "writes": 0,
+      "clients": 1
+    }
+  },
+  "blocked": [
+    "System rule this turn prohibits any reboot/fastboot/flash; candidate p0-all-ro-wifi not installed; on-device verification of camera RO, Bluetooth, WiFi, audio, haptics and RTC persistence pending next boot window."
+  ]
+}

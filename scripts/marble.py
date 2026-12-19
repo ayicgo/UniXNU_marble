@@ -122,7 +122,7 @@ def storage_profile(board):
     raise SystemExit('请核对 inputs/board.json 中的 Data 容量、卷 UUID 和存储配置摘要')
 
 
-def build(name, only, usb_owner='firmware'):
+def build(name, only, usb_owner='kernel'):
     from clean_workspace import reserve_slot
     from marble_package import file_digest
     if name in LINKS or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', name):
@@ -140,7 +140,7 @@ def build(name, only, usb_owner='firmware'):
     compile_part('kernel', KERNEL, 'build_ios18_native_metal_kernel', device, only)
     compile_part('metal', GPU, 'build_ios18_native_metal', f'{device} {metal}', only)
     run('build_marble_haptics', '--os-root', OS_ROOT, '--output', ROOT / 'hal',
-        '--virtual-actuator', '--route-snapshots', '--speaker-transport', 'builtin')
+        '--route-snapshots', '--speaker-transport', 'builtin')
     run('build_marble_bluetooth_userspace', '--os-root', OS_ROOT, '--output', ROOT / 'bluetooth',
         '--baseline-addon', GPU / 'metal.gpuaddon', '--coherent-advertising', '--advertising-instances', '5')
     if not (KERNEL / 'gpu').is_symlink():
@@ -361,7 +361,7 @@ def main():
     b = sub.add_parser('build')
     b.add_argument('name', nargs='?', default=time.strftime('%Y%m%d-%H%M%S'))
     b.add_argument('--only', choices=('kernel', 'metal', 'pack'), default='all')
-    b.add_argument('--usb-owner', choices=('firmware', 'kernel'), default='firmware',
+    b.add_argument('--usb-owner', choices=('firmware', 'kernel'), default='kernel',
                    help='firmware 运行七核 RootStage，kernel 运行八核 Apple USB')
     verify = sub.add_parser('verify', help='离线核对临时镜像、启动参数、内核和运行插件')
     verify.add_argument('name', nargs='?', default='latest')

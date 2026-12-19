@@ -1,0 +1,379 @@
+{
+  "captured_at": "2026-12-17T20:57:01.830064+08:00",
+  "candidate": "p0-all-ro-wifi3",
+  "device": {
+    "true_kernel_baseline": "SM7475-AB V53 16GiB iPhone18,1",
+    "os": "iOS 18.7.11 22H384",
+    "slot": "b",
+    "slot_successful_b": false,
+    "slot_unbootable_b": false
+  },
+  "candidate_hashes": {
+    "kernel_macho": "05a65a8508d267e6dc5af544782aca2ce23e27e4af8837261709b0e334e51962",
+    "kernel_layout": "1e94ca5bedd25a463f67faa5322df44b60741cf6bacd24e2dd9e386102849d81",
+    "marble_persistent_boot_img": "798ef9dfcbe3ad8e5b76e35a0a0cdb22ad3c86da98010ca4f9b3e93efaf1f29d",
+    "kernel_update_sparse": "15b997058a327c14e190eea8d3d15a02418f1aa684db79a47e94f24587476cfd",
+    "root_manifest": "e8c39d807dbad062c83c338ff461ab4525a311d9078263f9d3b5e2f64e773cc0",
+    "hap_plugin": "cb70c61d9f8fbb1260bef35855399a6b956441fee9e66605968ba7dd110a9d9e"
+  },
+  "boot_phase": "kernel",
+  "haptics_boot": {
+    "runtime": {
+      "ready": 1,
+      "opens": 1,
+      "writes": 12722,
+      "frames": 3256960,
+      "loud_frames": 19214,
+      "queued_segments": 38167,
+      "consumed_segments": 38156,
+      "hardware_starts": 1,
+      "hardware_stops": 1,
+      "rejected_packets": 0,
+      "last_error": 0,
+      "peak_pcm": 21338,
+      "queue_high_water": 12,
+      "active": 0,
+      "clients": 1,
+      "stop_requests": 0,
+      "late_segments": 0,
+      "generation": 2,
+      "start_requests": 1,
+      "amplitude": 0
+    },
+    "stage": 4,
+    "play_count": 1,
+    "stats45_49": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "plugin_diagnostics": [
+      1,
+      0,
+      1,
+      14780,
+      3783808,
+      0,
+      19214,
+      0,
+      0,
+      340,
+      174080,
+      0,
+      1065353216,
+      904,
+      904
+    ]
+  },
+  "haptics_after_longpress": {
+    "runtime": {
+      "ready": 1,
+      "opens": 1,
+      "writes": 19503,
+      "frames": 4993024,
+      "loud_frames": 19214,
+      "queued_segments": 58511,
+      "consumed_segments": 58500,
+      "hardware_starts": 1,
+      "hardware_stops": 1,
+      "rejected_packets": 0,
+      "last_error": 0,
+      "peak_pcm": 21338,
+      "queue_high_water": 12,
+      "active": 0,
+      "clients": 1,
+      "stop_requests": 0,
+      "late_segments": 0,
+      "generation": 2,
+      "start_requests": 1,
+      "amplitude": 0
+    },
+    "stage": 4,
+    "play_count": 1,
+    "stats45_49": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "bluetooth": {
+    "phase": "kernel",
+    "_native_bluetooth_processes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "_native_bluetooth_stats": [
+      2,
+      0,
+      3000000,
+      158207,
+      24118,
+      1666,
+      0,
+      38,
+      8,
+      74,
+      4,
+      516,
+      805830656,
+      543,
+      7,
+      0,
+      0,
+      19,
+      1074532881,
+      33634534,
+      3,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      752,
+      894,
+      0,
+      0
+    ],
+    "_native_bluetooth_link_events": [
+      [
+        257,
+        434316360156,
+        1,
+        8258,
+        0,
+        0,
+        257,
+        6
+      ],
+      [
+        258,
+        434316895104,
+        0,
+        8258,
+        0,
+        0,
+        14,
+        4
+      ],
+      [
+        259,
+        434524488906,
+        1,
+        8258,
+        0,
+        0,
+        256,
+        6
+      ],
+      [
+        260,
+        434525067187,
+        0,
+        8258,
+        0,
+        0,
+        14,
+        4
+      ],
+      [
+        133,
+        172403277968,
+        1,
+        8258,
+        0,
+        0,
+        256,
+        6
+      ],
+      [
+        134,
+        172403740364,
+        0,
+        8258,
+        0,
+        0,
+        14,
+        4
+      ]
+    ],
+    "_native_bluetooth_connection_events": [
+      [
+        1,
+        166126132031,
+        2,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        2,
+        167144863906,
+        2,
+        2,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        3,
+        167539653802,
+        2,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        4,
+        167539667343,
+        2,
+        2,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "_native_bluetooth_boot_state": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "processes_snapshot": {
+    "alive": [
+      {
+        "address": "0xfffffff57a272ee0",
+        "pid": 134,
+        "state": 2,
+        "name": "bluetoothuserd"
+      },
+      {
+        "address": "0xfffffff57a272100",
+        "pid": 144,
+        "state": 2,
+        "name": "unixnu-BlueTool"
+      },
+      {
+        "address": "0xfffffff579556100",
+        "pid": 89,
+        "state": 2,
+        "name": "bluetoothd"
+      },
+      {
+        "address": "0xfffffff579dd6cc0",
+        "pid": 38,
+        "state": 2,
+        "name": "unixnu-wpa_supplicant"
+      },
+      {
+        "address": "0xfffffff579d53ee0",
+        "pid": 44,
+        "state": 2,
+        "name": "wifid"
+      },
+      {
+        "address": "0xfffffff579abbaa0",
+        "pid": 27,
+        "state": 2,
+        "name": "SpringBoard"
+      }
+    ],
+    "settings_snapshot_alive": [
+      {
+        "address": "0xfffffff579d5caa0",
+        "pid": 460,
+        "state": 2,
+        "name": "Preferences"
+      },
+      {
+        "address": "0xfffffff57a272ee0",
+        "pid": 134,
+        "state": 2,
+        "name": "bluetoothuserd"
+      },
+      {
+        "address": "0xfffffff57a272100",
+        "pid": 144,
+        "state": 2,
+        "name": "unixnu-BlueTool"
+      },
+      {
+        "address": "0xfffffff579556100",
+        "pid": 89,
+        "state": 2,
+        "name": "bluetoothd"
+      },
+      {
+        "address": "0xfffffff579abbaa0",
+        "pid": 27,
+        "state": 2,
+        "name": "SpringBoard"
+      }
+    ]
+  },
+  "ui": {
+    "contextmenu_png": {
+      "path": "records/persistent-ios18-20261217-p0-all-ro-wifi3-contextmenu.png",
+      "sha256": "3f5db29689af5a1f8d7678eb693a258305e14f30fd6f4ed908de6146c9fdede1"
+    },
+    "settings_png": {
+      "path": "records/persistent-ios18-20261217-p0-all-ro-wifi3-settings.png",
+      "sha256": "1fe025fc7234da81ebe522cfebc0ed37ac07e12cb2de9399075bf330b4b3ca5e"
+    }
+  },
+  "metal_rows": [
+    "backboardd#0:driver error -5: MTLBinaryArchive is unsupported",
+    "cameracaptur#0:driver error -5: precompiled Apple pipeline library unsupported (/System/Library",
+    "cameracaptur#1:driver error -5: precompiled Apple pipeline library unsupported (/System/Library",
+    "cameracaptur#2:driver error -5: precompiled Apple pipeline library unsupported (/System/Library"
+  ],
+  "ui_exits_count": 16,
+  "ui_exits_last": {
+    "pid": 569,
+    "namespace": 0,
+    "code": "0x100",
+    "name": "cameracaptured",
+    "pc": "0x1d715c10c",
+    "far": "0x0",
+    "esr": "0x56000080",
+    "description": "slide=2cdc000 1061d59e8 106022400 1060837e4 106030948 106091b20 10608fc7c 10608fd74 105df1b20 105e1f174 105e6efdc 105e6e26c 105e70730",
+    "exception_reason": ""
+  },
+  "open_issues": [
+    "\u84dd\u7259\u7cfb\u7edf\u8bbe\u7f6e\u9875\u6ca1\u6709 Bluetooth \u884c/\u5f00\u5173\uff0cHCI \u4e0e\u7528\u6237\u6001 daemon \u5b58\u6d3b\uff1b\u6839\u56e0\u5f85\u5b9a\u4f4d",
+    "\u957f\u6309\u4e0a\u4e0b\u6587\u83dc\u5355\u672a\u4ea7\u751f\u65b0 loud \u5e27/hardware_starts\uff0c\u7cfb\u7edf\u89e6\u89c9\u4e8b\u4ef6\u672a\u8fdb\u5165 HAL",
+    "cameracaptured \u6bcf\u7ea6 5 \u79d2\u9000\u51fa\uff0cMetal pipeline library unsupported \u672a\u5b9e\u73b0\uff1b\u76f8\u673a\u63d2\u4ef6/\u76f8\u673a\u786c\u4ef6\u9a71\u52a8\u672a\u79fb\u690d"
+  ]
+}

@@ -97,6 +97,7 @@ def main():
     boot_sources = [
         DEVICE / 'package/MarbleSystemOS.c',
         DEVICE / 'package/MarbleMetal.c',
+        DEVICE / 'package/MarbleCameraIos.cpp',
         DEVICE / 'package/MarbleAppPublication.c',
         DEVICE / 'package/MarbleUiPolicy.c',
         DEVICE / 'package/MarbleCpu.cpp',
@@ -133,7 +134,7 @@ def main():
         '-I', str(iris_src / 'kernel'),
         '-I', str(iris_linux),
     ]
-    late_boot_sources = {'MarbleBacklight.cpp', 'MarbleUsb.cpp', 'NativeLegacyDisplay.cpp', 'VtParavirt.cpp'}
+    late_boot_sources = {'MarbleBacklight.cpp', 'MarbleUsb.cpp', 'NativeLegacyDisplay.cpp', 'VtParavirt.cpp', 'MarbleCameraIos.cpp'}
     updated_boot_objs = []
     with (boot_out / 'compile.log').open('w') as log:
         for src in boot_sources:

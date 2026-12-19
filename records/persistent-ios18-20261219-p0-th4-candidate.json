@@ -1,0 +1,25 @@
+{
+ "schema": "unixnu-marble-candidate-v1",
+ "recorded_at": "2026-12-19 09:58 CST",
+ "status": "candidate-not-booted",
+ "candidate": "p0-th4",
+ "previous": {
+  "candidate": "p0-th3",
+  "booted": true,
+  "kernel": "960775f1b91b78fc47946c623d6ef6e6618754b6b7e540eafe6e89ffc74da5de",
+  "result": "booted in ~50s; marble-thermal absent in ArmDTPlatform/IOPlatformExpertDevice/device-tree/IOService plane; NativeLegacyDisplay marble-* props readable"
+ },
+ "changes": [
+  "MarbleThermal publishZones: + platform scalar marble-thermal-magic 0x54484d4c; + dedicated IOService node 'MarbleThermal' attached to platform registered synchronously with marble-thermal dict"
+ ],
+ "artifacts": {
+  "kernel": "6d8bb94d950613a5c961e5c387592e5cd3b81d754d30a3f5b7787ca893361730",
+  "native": "0b44a819a4c817068672811bd3b2117432966fd4af868809682027c3cd7116d0",
+  "KernelSeed": "89e6374f54dadc2303922f7098de478f92874b21141eb252108993b5a20c1fd3",
+  "root_manifest": "b777431ec5bc74d259c328a7a639d3b8c3362222acc5b40ef919791058703c47",
+  "volume": "cb218e2bd2fe3332db0a58c2b6ae64d15442729767bcf660d6accfbc1df904dc",
+  "boot_img": "61321fc8f4e6eea2a5cb94f4c871125b18d493d84f50924f4d5e38ecf699b3fa",
+  "firmware": "3e9a1bdeb49612d175bc166fd98ebdcf08d87e99d19a827e2ef216cab68e201b"
+ },
+ "next": "fastboot boot p0-th4; query --name MarbleThermal, --ioclass ArmDTPlatform (marble-thermal, marble-thermal-magic), --plane IOService"
+}

@@ -1,0 +1,27 @@
+{
+ "schema": "unixnu-marble-candidate-v1",
+ "recorded_at": "2026-12-19 09:45 CST",
+ "status": "candidate-not-booted",
+ "candidate": "p0-th3",
+ "baseline": "p0-th2",
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "current_changed": false,
+ "purpose": "Thermal TSENS probe fix: publish diagnostics + IODeviceMemory mapping",
+ "device_state": "iOS running p0-th2 (usbmux 00008020-9C4E7B1A2D3F5E61); fastboot requires user key press",
+ "p0_th2_result": "booted OK in 30s; marble-thermal property absent in ioregistry (ArmDTPlatform/IOPlatformExpertDevice/IOService plane); battery temp 3260",
+ "changes": [
+  "package/MarbleThermal.cpp: mapRegisters -> IODeviceMemory::withRange page-rounded; publishZones always publishes mode/mapped/failed/valid/enabled/versions/control/zones"
+ ],
+ "artifacts": {
+  "kernel_thermal3_sha256": "960775f1b91b78fc47946c623d6ef6e6618754b6b7e540eafe6e89ffc74da5de",
+  "native_sha256": "580b70ee1d86268a9522e5f853da148369f4bce33ea9199d340b1d321a4e3ae0",
+  "kernel_macho": "960775f1b91b78fc47946c623d6ef6e6618754b6b7e540eafe6e89ffc74da5de",
+  "KernelSeed": "205c74c83d320ec4aa7e6d6b157cf0b956dcfaee5636eb3530cc7414483b20b4",
+  "root_manifest": "1ee3ac7c1c0ef65adddfd8a8eb7792dcd904e7990e2308faf67bdb132e6d33c5",
+  "volume_img": "53ee434b32f842b2d132d17f06d5c4c68caab2e169ff141c32d99c1851d1fe72",
+  "boot_img": "63a3384044724b116e388f8ceffc26ea236b7611404d133737b22203c50f1174",
+  "firmware_bin": "11634d4982e813da07553288a3bfaac9f5ba5436c75b4959750acc7ab27c2700"
+ },
+ "parity_vs_p0_th2": "boot_args token set identical (984 bytes); adt/trustcache/gpuaddon/efi identical",
+ "next": "boot p0-th3 from fastboot; read ioregistry --ioclass ArmDTPlatform for marble-thermal"
+}

@@ -50,7 +50,7 @@ def bindings(output, obj):
                 entries[va + offset] = (symbols[bits & 0xffffff][0], word)
     result = {'__ZN11IOHIDDeviceC2EPK11OSMetaClass': 0xfffffff0099de950,
               '__ZN11IOHIDDeviceD2Ev': 0xfffffff0099de984}
-    tables = ('__ZTV15NativeHomeInput', '__ZTV22NativeMarbleTouchInput')
+    tables = ('__ZTV15NativeHomeInput', '__ZTV22NativeMarbleTouchInput', '__ZTV23NativeMarbleMotionInput')
     for table in tables:
         vtable = next(value for name, value, _ in symbols if name == table)
         for slot in range(207):

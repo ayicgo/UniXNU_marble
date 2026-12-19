@@ -1,0 +1,161 @@
+{
+  "schema": "fox-marble-ios18/p0-all-ro-wifi2-candidate/v1",
+  "generated_at": "2026-12-17T19:58:00+08:00",
+  "status": "candidate-built-static-verified-not-installed",
+  "current_unchanged": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "device_running": "p0-all-ro-wifi installed 19:43 CST; p0-all-ro-wifi2 not installed because system blocked reboot/power operations this turn",
+  "candidate": {
+    "name": "p0-all-ro-wifi2",
+    "dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi2",
+    "base_patch_commit": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+    "native_metal_source_sha256": "901556ec7245a55d4b1454bbe153412e82baadb0699d150dc730e1130bff46a8",
+    "native_metal_patch": "records/persistent-ios18-20261217-native-metal-p0-all-ro-wifi2-native-metal.patch",
+    "native_metal_patch_sha256": "81716af2dab4babbde9e4e8b55ccb5e574fb51df6d81cd28a80285148c669003",
+    "native_metal_bundle_sha256": "296e15c0aa47b69665c8ab49a4a8932e2890533b850cff996a4419d0d6ae0d2b",
+    "gpu_addon_premerge_sha256": "3b170603c67fe2f42dc121ec8999bc71336acf4966af079d8dfc4250696e6439",
+    "userspace_addon_sha256": "3b170603c67fe2f42dc121ec8999bc71336acf4966af079d8dfc4250696e6439",
+    "owner_trust_cache_sha256": "fd08fff04c4252c6f9c9d539287bc4848511ca23bd306a6a9595bc3186bd6445",
+    "artifacts": {
+      "marble_persistent_boot.img": {
+        "bytes": 56840192,
+        "sha256": "bf87eed736967453a9d457987dad4e6f64de5a63de83aaf9adf45c2b84571c8f"
+      },
+      "kernel.macho": {
+        "bytes": 60882944,
+        "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+      },
+      "merged.gpuaddon": {
+        "bytes": 54962024,
+        "sha256": "f1d275f25708f5a9ca6c4abf6536cee56c3cc23663af7af12ce88aa906fa24cb"
+      },
+      "KernelSeed.bin": {
+        "bytes": 73256960,
+        "sha256": "064d20f5bbb832a351f6229f5f744b2b6d994d598941a66aabff366606f3140f"
+      },
+      "root_manifest.bin": {
+        "bytes": 4096,
+        "sha256": "2e87c2f526350738bf54f66b04359436015ec70645b4ee3c51dbf535286c8dca"
+      },
+      "volume.img": {
+        "bytes": 59768832,
+        "sha256": "3353d0e5f09d3377ae23818d16f218d4b0869116a8e1583e038508b76fb70c4e"
+      },
+      "firmware.bin": {
+        "bytes": 56824406,
+        "sha256": "8830f5d1ae7bad3bbaf4e4436d453b6a3ed911a30d68f83ab7830c8eef918d1c"
+      },
+      "persistent-boot.json": {
+        "bytes": 6213,
+        "sha256": "6efaaf98b889a3b94d32ca44c9f0b6e0a1faa4793af5701753badac97238f68e"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.adt": {
+        "bytes": 80216,
+        "sha256": "63997787abca36d35429ca3028abbc081ff32bd04be2542d752217ca916d4108"
+      },
+      "stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": {
+        "bytes": 81252,
+        "sha256": "a67811f17207edf5825223bf426813d946488edae50239beb05ae720db4c3cc0"
+      }
+    },
+    "boot_args": "offline-legacy-phase=4 offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-pm=1 offline-legacy-transfer=1 offline-legacy-retire=1 offline-legacy-cpu-present=1 offline-legacy-validate=1 sheng-vsync=120 offline-key-events=1 sheng-aks=1 marble-ufs=1 owner-staged-apps=1 marble-adreno=1 sheng-fb-gpu=1 sheng-gpu-addon=1 sheng-fb-bgra=1 sheng-gpu-preempt=2 sheng-gpu-ttbr=2 sheng-early-retire=0 armcpu-self-ipi=1 marble-display-flip=1 sheng-vsync-fixed=1 msgbuf=1048576 enable-acsleep=1 marble-skip-setup=1 use_contiguous_hint=0 sheng-aks-sls=3 marble-sleep=1 marble-wifi=4 marble-audio=2 no-lc=1 marble-wifi-service=1 marble-haptics=2 qbt=1 rootstage-runtime-usb=3 marble-native-services=0 cpus=7 smp=1 marble-ui-identity=1602 marble-display-scale=3 armcpu-edge=1",
+    "boot_arg_checks": {
+      "no-lc=1": true,
+      "marble-wifi=4": true,
+      "marble-wifi-service=1": true,
+      "marble-audio=2": true,
+      "marble-haptics=2": true,
+      "qbt=1": true,
+      "rootstage-runtime-usb=3": true,
+      "marble-native-services=0": true
+    },
+    "gpu_addon_sha256": "f1d275f25708f5a9ca6c4abf6536cee56c3cc23663af7af12ce88aa906fa24cb",
+    "owner_trust_cache_sha256_manifest": "fd08fff04c4252c6f9c9d539287bc4848511ca23bd306a6a9595bc3186bd6445",
+    "bluetooth_runtime": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/bluetooth-p0w2",
+    "bluetooth_runtime_baseline_addon": "3b170603c67fe2f42dc121ec8999bc71336acf4966af079d8dfc4250696e6439",
+    "bluetooth_firmware_manifest_sha256": "7f91acd763b7f23b8e70c269dcc2956731729141dbb29e861989223541b6b37a",
+    "wifi_runtime": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/wifi",
+    "haptics_runtime": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/hal",
+    "video_firmware": null,
+    "usb_owner": "firmware",
+    "root_manifest_calibration_preinstall": "000000000000000000000000000000000000000000000000"
+  },
+  "fixes": {
+    "camera_ycbcr_converted_target": {
+      "evidence": "p0-all-ro-wifi live metal_rows: cameracaptur#1:RO-ATT fmt=500 use=0x7 2x2 4cc=34323066 sh=1 par=0 imm=1; cameracaptur#2:driver error -1: color attachment texture is GPU read-only; cameracaptured still exits 134 times in 757s",
+      "root_cause": "NativeAdrenoMetalV2 converted YCbCr branch (rawMtlFmt 500/505/520/525) hard-coded isTarget=NO and _gpuReadOnly=_isImmutableGpuRo=YES; cameracaptured creates a 2x2 420f YCBCR8_420_2P texture with MTLTextureUsageRenderTarget|ShaderWrite|ShaderRead (0x7) and binds it as a color attachment",
+      "fix": "If bindYCbCrConverted and desc.usage has RenderTarget or ShaderWrite -> convertedWritableTarget=YES -> isTarget=YES, writable RGBA8_UNORM/RGB10A2_UNORM shadow with existing YCbCr upload/writeback path; strict RO converted shadows unchanged",
+      "static_verification": "build_ios18_native_metal.py succeeded; new NativeMetal bundle and addon hashes recorded; userland tests not run"
+    },
+    "amfi_launch_constraints": {
+      "evidence": "p0-all-ro-wifi live kernel log: AMFI Launch Constraint Violation (enforcing) c[8]p[1]m[1]e[6] launching /usr/libexec/bluetoothd and /usr/libexec/unixnu-wpa_supplicant; exits 246/247 times in 757s with namespace=3 code=4",
+      "root_cause": "boot_args lacked no-lc=1; zzyc-owner-skip-launch-constraints.patch parses no-lc to skip AMFI launch constraints for owner-trusted binaries",
+      "fix": "added --kernel-arg no-lc=1; kernel binary already contains no-lc and appsync strings"
+    }
+  },
+  "static_verification": {
+    "trustcache_modules": 8,
+    "trustcache_wanted_cdhash_counts": {
+      "33eac05f6fa7aaec0cf7987db89c7eabb1732300": 1,
+      "7ed78c79ea57edb6ae95824054ca0fb52b83bffb": 1,
+      "22bee3d5713f7172d5072f8c7c8dcad5ffebef56": 1,
+      "da2a162c1af4a19c02e20bea4e5e2aa050373efc": 1,
+      "183e3b5d636ecb35eaf910d1add8fd0aeb2c5c6f": 1,
+      "786c8df25ec5275974c2f4beda510817943a6064": 1,
+      "7fbeb6b9eade4884af1bcf24091de366bdfdb27e": 1
+    },
+    "adb_bt_fw_count": 112,
+    "merged_addon_entries": 743,
+    "note": "candidate disk root_manifest calibration is zero pre-install; install_ios18_ufs.py update copies old UFS header MARBRTCAL1 calibration into it and recomputes header SHA"
+  },
+  "live_p0_all_ro_wifi": {
+    "installed_boot_image_sha256": "17246f48c75d0c98e3deeb52963be3028add640deef21c89e9824b81be292510",
+    "installation_json": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-all-ro-wifi/persistent/install-backup/installation.json",
+    "rtc_calibration": "4d42525443414c31c76e0f66000000003891f099ffffffff",
+    "rtc_cross_reboot": "pass: root_time.py sample system_unix=2026-12-17T11:56:04Z provider_unix=firmware_unix=1797508564 host_delta~0; lock screen Thursday, December 17 3:45",
+    "screenshots": [
+      "records/persistent-ios18-20261217-p0-all-ro-wifi-lock.png",
+      "records/persistent-ios18-20261217-p0-all-ro-wifi-home.png",
+      "records/persistent-ios18-20261217-p0-all-ro-wifi-longpress.png"
+    ],
+    "haptics": {
+      "hal_uid": "Actuator",
+      "actuator_device": 36,
+      "vad_actuator_device": 96,
+      "actuator_running": 1,
+      "vad_actuator_running": 1,
+      "hal_opens": 1,
+      "hal_writes": 112369,
+      "hal_frames": 28766720,
+      "loud_frames": 19214,
+      "hardware_starts": 0,
+      "play_count": 0,
+      "last_error": "0xE00002D8",
+      "longpress": "context menu shown; loud_frames/hardware_starts/play_count unchanged; writes continue silence"
+    },
+    "audio": {
+      "boot_arg": "marble-audio=2",
+      "kernel_log": [
+        "MarbleAudio: output started 2",
+        "MarbleAudio: output stopped 2 wanted=0 up=1"
+      ],
+      "stats_nonzero": true,
+      "acoustic_verified": false
+    },
+    "bluetooth": {
+      "kernel": "UART.SK registered, awaiting native session",
+      "userspace_failed": "bluetoothd AMFI Launch Constraint Violation exit namespace=3 code=4 (246 exits in 757s)"
+    },
+    "wifi": {
+      "kernel": "WLAN: ready 5 stages, service mount enabled",
+      "userspace_failed": "unixnu-wpa_supplicant AMFI Launch Constraint Violation exit namespace=3 code=4 (247 exits in 757s)"
+    },
+    "camera": {
+      "kernel": "no camera driver",
+      "cameracaptured_exits": 134,
+      "latest_metal_error": "RO-ATT fmt=500 use=0x7 2x2 4cc=34323066 sh=1 par=0 imm=1; color attachment texture is GPU read-only"
+    }
+  },
+  "blocked": [
+    "系统在检索重启/关机接口时强制阻断任何重启/关机操作，本轮无法把 p0-all-ro-wifi2 写入 boot_b 或重启验证；设备保持运行 p0-all-ro-wifi，未改动设备状态。"
+  ]
+}

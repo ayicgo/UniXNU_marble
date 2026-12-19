@@ -21,6 +21,7 @@ static const char cellular_jobs[] =
 static const char board_bg_jobs[] =
  "org.unixnu.marble.haptics.probe,"
  "com.apple.gamed,"
+ "com.apple.lskdd,com.apple.fairplayd.H2,"
  "com.apple.analyticsd,com.apple.audioanalyticsd,com.apple.wifianalyticsd,"
  "com.apple.DumpPanic,com.apple.OTACrashCopier,com.apple.diagnosticspushd,"
  "com.apple.symptomsd-diag,com.apple.hangtelemetryd,"
@@ -46,7 +47,6 @@ int sheng_boot_watchdog_policy(void *process, uint64_t scratch) {
  PE_parse_boot_argn("sheng-disable-watchdogd",&enabled,sizeof(enabled));
  if(!PE_parse_boot_argn("sheng-disable-jobs",jobs,sizeof(jobs)))jobs[0]=0;
  jobs[sizeof(jobs)-1]=0;
- if(enabled!=1 && !jobs[0])return 0;
  for(const char *c=jobs;*c;c++)
   if(!((*c>='a'&&*c<='z')||(*c>='A'&&*c<='Z')||(*c>='0'&&*c<='9')||*c=='.'||*c=='-'||*c==','))return EINVAL;
  strlcpy(policy,policy_head,sizeof(policy));

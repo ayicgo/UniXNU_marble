@@ -681,3 +681,158 @@ extern "C" void native_hid_request_tap(unsigned x, unsigned y) {
 extern "C" void native_hid_request_contact(unsigned x, unsigned y, bool active) {
     if (touchInput && x < 1080 && y < 2400) touchInput->contact(x, y, active);
 }
+
+// Motion sensors the way a SPU-less board presents them. IOHIDEventDriver parses the Sensor page collections: 0x20/0x73
+// accelerometer (report 4, int16 mg), 0x20/0x7a gyrometer (report 6, int16 mrad/s) and 0x20/0x8a device orientation (report 5,
+// Apple motion orientation flags and a mach time child event locationd needs). backboardd and locationd look the first two up as
+// {0xff00, 3} and {0xff00, 9}, so the event driver and its interface are stamped with those pairs. The descriptor starts with a
+// keyboard collection: the user-space HID event system opens a separate device's service only in this shape.
+static const uint8_t motionKeyboardPrefix[] = {
+    0x05,0x01,0x09,0x06,0xa1,0x01,0x85,0x01,
+    0x05,0x07,0x19,0xe0,0x29,0xe7,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x08,0x81,0x02,
+    0x75,0x08,0x95,0x01,0x81,0x03,0x19,0x00,0x29,0x65,0x15,0x00,0x25,0x65,0x75,0x08,0x95,0x06,0x81,0x00,0xc0
+};
+static const uint8_t accelCollection[] = {
+    0x05,0x20,0x09,0x73,0xa1,0x01,0x85,0x04,
+    0x0a,0x53,0x04,0x0a,0x54,0x04,0x0a,0x55,0x04,
+    0x16,0x00,0x80,0x26,0xff,0x7f,0x36,0x00,0x80,0x46,0xff,0x7f,0x55,0x0d,
+    0x75,0x10,0x95,0x03,0x81,0x02,0xc0
+};
+static const uint8_t gyroCollection[] = {
+    0x05,0x20,0x09,0x7a,0xa1,0x01,0x85,0x06,
+    0x0a,0x57,0x04,0x0a,0x58,0x04,0x0a,0x59,0x04,
+    0x16,0x00,0x80,0x26,0xff,0x7f,0x36,0x00,0x80,0x46,0xff,0x7f,0x55,0x0d,
+    0x75,0x10,0x95,0x03,0x81,0x02,0xc0
+};
+static const uint8_t orientCollection[] = {
+    0x05,0x20,0x09,0x8a,0xa1,0x01,0x85,0x05,
+    0x06,0x0c,0xff,0x19,0x64,0x29,0x6a,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x07,0x81,0x02,
+    0x75,0x01,0x95,0x01,0x81,0x03,
+    0x06,0x00,0xff,0x09,0x23,0xa1,0x00,
+    0x06,0x15,0xff,0x09,0x02,0x15,0x00,0x26,0xff,0x00,0x75,0x40,0x95,0x01,0x81,0x02,
+    0xc0,0xc0
+};
+extern "C" {
+// [0] state (1 started, 2 event driver found and stamped, bits 8..15 its user clients), [1] reports sent, [2] refused,
+// [3] dropped for want of an event driver, [4] last result.
+volatile uint32_t marble_accel_hid[5], marble_gyro_hid[5], marble_orient_hid[5];
+}
+enum MarbleMotionKind { MotionAccel, MotionGyro, MotionOrient };
+class NativeMarbleMotionInput : public IOHIDDevice {
+    OSDeclareDefaultStructors(NativeMarbleMotionInput)
+    IOWorkLoop *inputLoop = nullptr;
+    IOTimerEventSource *timer = nullptr;
+    MarbleMotionKind kind = MotionAccel;
+    bool driverFound = false;
+    uint64_t lastOrient = 0;
+    bool orientDelivered = false;
+    volatile uint32_t *stats() const {
+        return kind == MotionOrient ? marble_orient_hid : kind == MotionGyro ? marble_gyro_hid : marble_accel_hid;
+    }
+    void stamp(IORegistryEntry *driver) {
+        const unsigned apple = kind == MotionGyro ? 9 : 3, sensor = kind == MotionGyro ? 0x7a : 0x73;
+        IORegistryEntry *targets[2] = {driver, driver->getParentEntry(gIOServicePlane)};
+        OSArray *pairs = OSArray::withCapacity(2);
+        const unsigned values[2][2] = {{0xff00, apple}, {0x20, sensor}};
+        for (unsigned i = 0; kind != MotionOrient && pairs && i < 2; ++i) {
+            OSDictionary *pair = OSDictionary::withCapacity(2);
+            OSNumber *page = OSNumber::withNumber(values[i][0], 32), *usage = OSNumber::withNumber(values[i][1], 32);
+            if (pair && page && usage) { pair->setObject("DeviceUsagePage", page); pair->setObject("DeviceUsage", usage); pairs->setObject(pair); }
+            OSSafeReleaseNULL(page); OSSafeReleaseNULL(usage); OSSafeReleaseNULL(pair);
+        }
+        for (IORegistryEntry *target : targets) {
+            if (!target) continue;
+            target->setProperty("Built-In", kOSBooleanTrue);
+            if (kind == MotionOrient) continue;
+            target->setProperty("PrimaryUsagePage", 0xff00ULL, 32);
+            target->setProperty("PrimaryUsage", uint64_t(apple), 32);
+            if (pairs) target->setProperty("DeviceUsagePairs", pairs);
+        }
+        OSSafeReleaseNULL(pairs);
+        stats()[0] = (stats()[0] & ~0xffu) | 2;
+    }
+    bool eventDriverReady() {
+        if (!driverFound) {
+            IORegistryEntry *driver = findEventDriver(this, 4);
+            driverFound = driver != nullptr;
+            if (driver) stamp(driver);
+        }
+        return driverFound;
+    }
+    static IOReturn deliver(OSObject *owner, void *packedValue, void *, void *, void *) {
+        auto *self = OSDynamicCast(NativeMarbleMotionInput, owner);
+        if (!self) return kIOReturnSuccess;
+        const uint64_t packed = reinterpret_cast<uintptr_t>(packedValue);
+        volatile uint32_t *counters = self->stats();
+        if (self->kind == MotionOrient) { self->lastOrient = packed; self->orientDelivered = false; }
+        if (!self->eventDriverReady()) { counters[3] = counters[3] + 1; return kIOReturnSuccess; }
+        uint8_t report[10] = {uint8_t(self->kind == MotionOrient ? 5 : self->kind == MotionGyro ? 6 : 4)};
+        const unsigned length = self->kind == MotionOrient ? 10 : 7;
+        if (self->kind == MotionOrient) {
+            report[1] = uint8_t(packed);
+            const uint64_t now = mach_absolute_time();
+            for (unsigned i = 0; i < 8; ++i) report[2 + i] = uint8_t(now >> (8 * i));
+        } else {
+            for (unsigned i = 1; i < length; ++i) report[i] = uint8_t(packed >> (8 * (i - 1)));
+        }
+        auto *buffer = IOBufferMemoryDescriptor::withBytes(report, length, kIODirectionNone);
+        const IOReturn result = buffer ? self->handleReport(buffer, kInputReportType, 0) : kIOReturnNoMemory;
+        OSSafeReleaseNULL(buffer);
+        if (!result) { counters[1] = counters[1] + 1; if (self->kind == MotionOrient) self->orientDelivered = true; }
+        else counters[2] = counters[2] + 1;
+        counters[4] = uint32_t(result);
+        return kIOReturnSuccess;
+    }
+    static void tick(OSObject *owner, IOTimerEventSource *source) {
+        auto *self = OSDynamicCast(NativeMarbleMotionInput, owner);
+        if (!self) return;
+        if (!self->eventDriverReady()) { source->setTimeoutMS(50); return; }
+        if (self->kind == MotionOrient && self->lastOrient && !self->orientDelivered)
+            deliver(self, reinterpret_cast<void *>(uintptr_t(self->lastOrient)), nullptr, nullptr, nullptr);
+        source->setTimeoutMS(1000);
+    }
+public:
+    void setKind(MarbleMotionKind value) { kind = value; }
+    void post(uint64_t packed) {
+        if (inputLoop) inputLoop->runAction(deliver, this, reinterpret_cast<void *>(uintptr_t(packed)));
+    }
+    IOWorkLoop *getWorkLoop() const override { return inputLoop; }
+    OSString *newTransportString() const override { return OSString::withCString("SPU"); }
+    OSString *newProductString() const override {
+        return OSString::withCString(kind == MotionAccel ? "Accelerometer" : kind == MotionGyro ? "Gyro" : "Device orientation");
+    }
+    IOReturn newReportDescriptor(IOMemoryDescriptor **out) const override {
+        const uint8_t *motion = kind == MotionAccel ? accelCollection : kind == MotionGyro ? gyroCollection : orientCollection;
+        const size_t motionSize = kind == MotionAccel ? sizeof(accelCollection) : kind == MotionGyro ? sizeof(gyroCollection) : sizeof(orientCollection);
+        uint8_t both[sizeof(motionKeyboardPrefix) + sizeof(orientCollection)];
+        memcpy(both, motionKeyboardPrefix, sizeof(motionKeyboardPrefix));
+        memcpy(both + sizeof(motionKeyboardPrefix), motion, motionSize);
+        *out = IOBufferMemoryDescriptor::withBytes(both, sizeof(motionKeyboardPrefix) + motionSize, kIODirectionNone);
+        return *out ? kIOReturnSuccess : kIOReturnNoMemory;
+    }
+    bool start(IOService *provider) override {
+        inputLoop = IOWorkLoop::workLoop();
+        if (!inputLoop || !setProperty("HIDDefaultBehavior", true) || !setProperty("Built-In", true) || !IOHIDDevice::start(provider)) return false;
+        timer = IOTimerEventSource::timerEventSource(this, tick);
+        if (!timer || inputLoop->addEventSource(timer) != kIOReturnSuccess) { OSSafeReleaseNULL(timer); IOHIDDevice::stop(provider); return false; }
+        stats()[0] = 1;
+        timer->setTimeoutMS(50);
+        return true;
+    }
+    void stop(IOService *provider) override {
+        if (timer) { timer->cancelTimeout(); inputLoop->removeEventSource(timer); OSSafeReleaseNULL(timer); }
+        IOHIDDevice::stop(provider);
+    }
+    void free() override { OSSafeReleaseNULL(inputLoop); IOHIDDevice::free(); }
+};
+OSDefineMetaClassAndStructors(NativeMarbleMotionInput, IOHIDDevice)
+static NativeMarbleMotionInput *motionDevices[3];
+extern "C" IOService *native_hid_motion_allocate(unsigned kind) {
+    if (kind > MotionOrient) return nullptr;
+    auto *device = new NativeMarbleMotionInput;
+    if (device) { device->setKind(MarbleMotionKind(kind)); motionDevices[kind] = device; }
+    return device;
+}
+extern "C" void native_motion_post(unsigned kind, uint64_t packed) {
+    if (kind <= MotionOrient && motionDevices[kind]) motionDevices[kind]->post(packed);
+}

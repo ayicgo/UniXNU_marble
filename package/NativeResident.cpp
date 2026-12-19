@@ -143,7 +143,7 @@ extern "C" bool native_resident_prepare(void)
 extern "C" bool native_resident_usb_needs_poll(void);
 extern "C" bool native_resident_usb_needs_poll(void)
 {
-  return usb_host && !usbDoorbell;
+  return !usbDoorbell;
 }
 
 extern "C" uint32_t native_resident_pending_wake_command(void);

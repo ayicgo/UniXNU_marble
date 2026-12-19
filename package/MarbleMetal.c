@@ -43,6 +43,8 @@ volatile int native_gpu_addon2_stage = 0;
 volatile int native_gpu_addon2_status = -1;
 volatile int native_gpu_addon3_stage = 0;
 volatile int native_gpu_addon3_status = -1;
+volatile int marble_camera_overlay_stage, marble_camera_overlay_status = -1;
+extern void marble_camera_commit(int plugin_visible);
 volatile int marble_haptics_overlay_stage[2];
 volatile int marble_haptics_overlay_status[2];
 static void
@@ -455,6 +457,17 @@ int native_marble_metal_prepare(proc_t process, user_addr_t scratch)
             marble_haptics_overlay_stage[0], marble_haptics_overlay_status[0],
             marble_haptics_overlay_stage[1], marble_haptics_overlay_status[1]);
         if (marble_haptics_overlay_status[1]) return marble_haptics_overlay_status[1];
+    }
+    uint32_t camera = 0;
+    PE_parse_boot_argn("marble-camera", &camera, sizeof(camera));
+    if (camera == 1) {
+        static const char camera_source[] = "/private/var/ngpu/mediacapture";
+        static const char camera_point[] = "/System/Library/MediaCapture";
+        native_gpu_addon_mount(process, scratch, 0x400, camera_source, sizeof(camera_source),
+            camera_point, sizeof(camera_point), "/System/Library/MediaCapture",
+            "/System/Library/MediaCapture/H6ISP.mediacapture", &marble_camera_overlay_stage, &marble_camera_overlay_status);
+        printf("MarbleCamera: MediaCapture overlay=%d/%d\n", marble_camera_overlay_stage, marble_camera_overlay_status);
+        marble_camera_commit(marble_camera_overlay_stage == 5);
     }
     if (native_marble_video_start) native_marble_video_start();
     return native_gpu_addon3_status;

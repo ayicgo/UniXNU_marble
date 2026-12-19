@@ -64,8 +64,9 @@ uint32_t lastError;
 unsigned mode;
 bool driveActive;
 
-// HAP520 board parameters.
-constexpr uint32_t vmaxMV = 1450, vmaxStepMV = 50;
+// HAP520 board parameters. qcom-hv-haptics.c uses VMAX_MV_STEP_MV=32 mV
+// for non-HV HAP520 (50 mV is only HAP520_MV/HAP525_HV after HW_CONFIG HV).
+constexpr uint32_t vmaxMV = 1450, vmaxStepMV = 32;
 constexpr uint32_t tlraUS = 5882, tlraStepUS = 5;
 constexpr uint8_t brakeMode = 1, brakeSineGain = 0;
 constexpr uint8_t directAmplitude = 0xff, playMilliseconds = 100;
@@ -240,14 +241,15 @@ int playOnce() {
     if (result) return result;
     result = writeByte(cfg, 0x66, 0x07);
     if (result) return result;
-    uint32_t boostStatus = 0;
-    result = boostVreg(true);
-    if (result) return result;
+    // qcom-hv-haptics waits for hBoost in standby/open-loop before enabling
+    // play, then writes SPMI_PLAY and only afterwards enables the boost vreg.
+    // Waiting after boostVreg(true) observes VREG_EN|FOLLOW_HW_EN (busy) for
+    // the full timeout and returns kIOReturnNotReady even though playback is valid.
     if (boost.found) {
-        note(45, boostStatus);
+        uint32_t boostStatus = 0;
         if (!waitBoostReady(&boostStatus)) {
+            note(45, boostStatus);
             note(46, 1);
-            boostVreg(false);
             return kIOReturnNotReady;
         }
         note(45, boostStatus);
@@ -255,6 +257,8 @@ int playOnce() {
     // qcom-hv-haptics pattern_src: FIFO=0, DIRECT_PLAY=1.
     result = writeByte(cfg, 0x4c, 0x81);
     if (result) return result;
+    result = boostVreg(true);
+    if (result) { writeByte(cfg, 0x4c, 0x01); return result; }
     note(48, milliseconds());
     IOSleep(playMilliseconds);
     note(49, milliseconds());
@@ -322,13 +326,15 @@ extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     if (!driveActive) {
         result = configure();
         if (!result) result = writeByte(cfg, 0x66, 0x07);
-        if (!result) result = boostVreg(true);
         uint32_t status = 0;
-        if (!result && !waitBoostReady(&status)) result = kIOReturnNotReady;
+        if (!result && boost.found && !waitBoostReady(&status)) result = kIOReturnNotReady;
         note(45, status);
+        if (!result) result = writeByte(ptn, 0x26, uint8_t(amplitude));
+        if (!result) result = writeByte(cfg, 0x4c, 0x81);
+        if (!result) result = boostVreg(true);
+    } else if (!result) {
+        result = writeByte(ptn, 0x26, uint8_t(amplitude));
     }
-    if (!result) result = writeByte(ptn, 0x26, uint8_t(amplitude));
-    if (!result && !driveActive) result = writeByte(cfg, 0x4c, 0x81);
     if (!result) driveActive = true;
     else {
         writeByte(cfg, 0x4c, 0x01);

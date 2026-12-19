@@ -22,6 +22,8 @@ void marble_qrtr_start(void);
 }
 
 extern "C" int armcpu_spi_attach(uint32_t, bool, void (*)(void *), void *, uint32_t *, uint64_t *) __attribute__((weak_import));
+// MarbleSlpi.cpp shares the IPCC interrupt (SPI 229) and the AOSS mailbox this thread owns: ids that are not the ADSP's go there.
+extern "C" __attribute__((weak)) void marble_ipcc_forward(uint32_t) {}
 // [0] stage (see Stage; negative: the step that failed), [1] last error, [2] IPCC interrupts, [3] the DSP's slave-kernel bits (-1 no
 // item), [4] items (bit 0 SMP2P in 443, 1 out 429, 2 GLINK 478, 3 479, 4 480, 8 our partition, 9 global partition), [5] QMP state | AOSS
 // link bits << 8, [6] RSC DRV id, [7] adsp.mbn KiB, [8] ms from the start call to "ready", [9] GLINK messages in, [10] out, [11] channels
@@ -39,9 +41,9 @@ constexpr uint64_t kRscDrv = 0x17a20000, kRscTcs = 0xd00, kCmdDb = 0x80860000, k
 constexpr uint64_t kAdspBase = 0x9fd00000, kAdspSize = 0x3100000;
 constexpr uint32_t kPasAdsp = 1, kRemotePid = 2, kItemIn = 443, kItemOut = 429, kItemCrash = 423;
 constexpr uint32_t kItemGlinkDesc = 478, kItemGlinkTx = 479, kItemGlinkRx = 480, kGlinkFifo = 0x4000;
-constexpr uint32_t kSpiIpcc = 229, kSpiRsc = 5;
+constexpr uint32_t kSpiIpcc = 229, kSpiRsc = 5, kClientSlpi = 4;
 constexpr uint32_t kFatal = 1u << 0, kReady = 1u << 1, kHandover = 1u << 2, kStopAck = 1u << 3;
-constexpr uint32_t kEvSmp2p = 1, kEvGlink = 2, kEvAop = 4, kEvRsc = 8, kEvSend = 16;
+constexpr uint32_t kEvSmp2p = 1, kEvGlink = 2, kEvAop = 4, kEvRsc = 8, kEvSend = 16, kEvQmp = 32;
 constexpr unsigned kClients = 4, kQueue = 8;
 
 struct Window {IOMemoryMap *map; volatile uint8_t *va;};
@@ -113,6 +115,7 @@ void ipccIrq(void *) {
         }
         else if (id == qcom_ipcc_id(QCOM_IPCC_CLIENT_LPASS, QCOM_IPCC_SIGNAL_GLINK_QMP)) bits |= kEvGlink;
         else if (id == qcom_ipcc_id(QCOM_IPCC_CLIENT_AOP, QCOM_IPCC_SIGNAL_GLINK_QMP)) bits |= kEvAop;
+        else marble_ipcc_forward(id);
     }
     native_adsp_stats[2] = native_adsp_stats[2] + 1;
     if (bits) wake(bits);
@@ -378,8 +381,10 @@ void serviceGlink() {
     if (gGlink.version_agreed && native_adsp_stats[0] >= StReady && native_adsp_stats[0] < StGlink) stage(StGlink);
     if (up && native_adsp_stats[0] >= StGlink) stage(StChannel);
 }
+void serviceQmp();
 void service(uint32_t bits) {
     if (bits & kEvAop) qcom_qmp_step(&gQmp);
+    if (bits & kEvQmp) serviceQmp();
     if (bits & (kEvSmp2p | kEvGlink)) serviceSmp2p();
     if (bits & (kEvGlink | kEvSend)) {applyClients(); serviceGlink();}
 }
@@ -453,18 +458,24 @@ bool attachIrqs() {
                                 qcom_ipcc_id(QCOM_IPCC_CLIENT_LPASS, QCOM_IPCC_SIGNAL_GLINK_QMP),
                                 qcom_ipcc_id(QCOM_IPCC_CLIENT_AOP, QCOM_IPCC_SIGNAL_GLINK_QMP)};
     for (uint32_t id : enable) wr(gIpcc, QCOM_IPCC_RECV_ENABLE, id);
+    wr(gIpcc, QCOM_IPCC_RECV_ENABLE, qcom_ipcc_id(kClientSlpi, QCOM_IPCC_SIGNAL_SMP2P));
+    wr(gIpcc, QCOM_IPCC_RECV_ENABLE, qcom_ipcc_id(kClientSlpi, QCOM_IPCC_SIGNAL_GLINK_QMP));
     gIrq = true;
     return true;
 }
 
 bool shutdownDsp() {return scmOk(scm(QCOM_SCM_PAS_SHUTDOWN, qcom_scm_args(1, 0, 0, 0), kPasAdsp, 0, 0));}
 
+char gQmpText[0x61];
+volatile uint32_t gQmpReq, gQmpServing;
+volatile int32_t gQmpResult;
 bool loadState(bool enabled) {
     qcom_qmp_init(&gQmp, reinterpret_cast<volatile uint32_t *>(gAoss.va), 0x400, kickAop, nullptr);
     for (int phase = 0; phase < 4 && qcom_qmp_step(&gQmp) > 0 && gQmp.state != QcomQmpOpen; ++phase)
         waitUntil(1000, [] {return qcom_qmp_step(&gQmp) == QcomQmpOpen || gQmp.state < 0;});
     native_adsp_stats[5] = (native_adsp_stats[5] & ~0xff) | (gQmp.state & 0xff);
     if (gQmp.state != QcomQmpOpen) {fail(StLoadState, gQmp.state); return false;}
+    __atomic_store_n(&gQmpServing, 1u, __ATOMIC_RELEASE);
     const int sent = qcom_qmp_send(&gQmp, enabled ?
         "{class: image, res: load_state, name: adsp, val: on}" :
         "{class: image, res: load_state, name: adsp, val: off}");
@@ -477,6 +488,21 @@ bool loadState(bool enabled) {
 }
 
 bool startGlink(bool reconnect);
+// Another driver's AOP message (load_state for the SLPI): 0 idle, 1 asked, 2 sending, 3 answered. Serviced on this thread, which owns QMP.
+void serviceQmp() {
+    uint32_t asked = 1;
+    if (!__atomic_compare_exchange_n(&gQmpReq, &asked, 2u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;
+    int32_t rc = -1;
+    if (gQmp.state == QcomQmpOpen && qcom_qmp_send(&gQmp, gQmpText) == QcomQmpSending) {
+        rc = waitUntil(1000, [] {return qcom_qmp_step(&gQmp) == QcomQmpOpen;}) ? 0 : -60;
+        if (rc) qcom_qmp_abandon(&gQmp);
+    } else if (gQmp.state == QcomQmpOpen || gQmp.state == QcomQmpSending) {
+        rc = -2;
+    }
+    gQmpResult = rc;
+    __atomic_store_n(&gQmpReq, 3u, __ATOMIC_RELEASE);
+    thread_wakeup((event_t)&gQmpReq);
+}
 
 bool start() {
     Image &adsp = gAdspImage;
@@ -682,4 +708,36 @@ extern "C" unsigned marble_adsp_report(char *out, unsigned capacity) {
             c.name, c.lcid, c.rcid, c.open_sent, c.open_acked, c.remote_open, c.up, gGlink.pending_closes);
     }
     return at;
+}
+
+// Sends text (at most 0x60 bytes) to the AOP over this driver's QMP mailbox. Blocks up to ~1.5 s. 0 taken, -1 QMP not open (the ADSP is
+// not started), -60 not taken in time, -2 busy.
+extern "C" int marble_adsp_qmp_send(const char *text) {
+    if (!text || strlen(text) > 0x60) return -2;
+    if (!__atomic_load_n(&gQmpServing, __ATOMIC_ACQUIRE)) return -1;
+    uint32_t idle = 0;
+    if (!__atomic_compare_exchange_n(&gQmpReq, &idle, 4u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return -2;
+    strlcpy(gQmpText, text, sizeof gQmpText);
+    __atomic_store_n(&gQmpReq, 1u, __ATOMIC_RELEASE);
+    wake(kEvQmp);
+    for (unsigned t = 0; t < 300 && __atomic_load_n(&gQmpReq, __ATOMIC_ACQUIRE) != 3u; ++t) IOSleep(5);
+    uint32_t done = 3;
+    if (!__atomic_compare_exchange_n(&gQmpReq, &done, 0u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        uint32_t asked = 1;
+        if (__atomic_compare_exchange_n(&gQmpReq, &asked, 0u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return -60;
+        for (unsigned t = 0; t < 300 && __atomic_load_n(&gQmpReq, __ATOMIC_ACQUIRE) != 3u; ++t) IOSleep(5);
+        done = 3;
+        if (!__atomic_compare_exchange_n(&gQmpReq, &done, 0u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return -60;
+    }
+    return gQmpResult;
+}
+
+// SLPI's proxy votes use the same lcx/lmx pair as the ADSP (qcom_q6v5_pas sdm845_slpi_resource_init proxy_pd_names lcx, lmx). The levels are looked
+// up in the command database once by start(); a second user only asks for the same indexes. Runs on the caller's thread: it takes the ADSP thread's
+// RSC TCS 1 only while that thread is idle, so callers must not run concurrently with ADSP bring-up.
+extern "C" int marble_adsp_rail_vote(int on) {
+    if (!gLcx.address || !gLmx.address) return -2;
+    uint32_t lcx = 0, lmx = 0;
+    if (on && (qcom_rpmh_level_index(&gLcx, 0x180u, &lcx) || qcom_rpmh_level_index(&gLmx, 0x180u, &lmx))) return -22;
+    return vote(on ? lcx : 0, on ? lmx : 0);
 }

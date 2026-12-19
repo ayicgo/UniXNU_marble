@@ -1,0 +1,106 @@
+{
+  "schema": "unixnu-marble-verification-v1",
+  "recorded_at": "2026-12-18 20:30 CST",
+  "device": {
+    "model": "Redmi Note 12 Turbo (marble)",
+    "soc": "SM7475-AB V53",
+    "ram_gib": 16,
+    "product": "iPhone18,1 (documented identity; live usbmux reports ProductType iPhone16,2)",
+    "os": "iOS 18.7.11 22H384",
+    "data_gib": 128,
+    "fastboot_serial": "b8b252c5",
+    "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+  },
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "current_changed": false,
+  "device_state_at_record": {
+    "running_image": "p0-df (kernel 1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f)",
+    "apple_usb": "enumerated; pymobiledevice3 diagnostics/processes/springboard/syslog usable",
+    "fastboot": "not entered this round",
+    "reboot_or_flash_performed": false,
+    "reason": "environment restricts reboot / bootloader / flash operations in this round; p0-dg stays a candidate"
+  },
+  "p0_df_live_verification": {
+    "camera_icon": {
+      "springboard_state_get": "com.apple.camera appears 2x (bundle entry + home-screen layout entry)",
+      "syslog_still_camera_hidden": "0 occurrences in 20:05-20:08 capture; remaining hidden icons are Bridge/FeedbackAssistant/Sidecar",
+      "conclusion": "Camera icon on the home screen is fixed by /arm-io/isp camera-front+camera-rear + refreshed MobileGestalt cache"
+    },
+    "processes": {
+      "cameracaptured": "single pid 58 at boot (pid 490 after deliberate pkill restart), no crash loop",
+      "locationd": "pid 67 alive",
+      "lskdd": "absent"
+    },
+    "display": "developer dvt screenshot returns 1080x2400 but fully black; MediaSafetyNet reports UI(Lock), so the panel is locked/off, not a regression"
+  },
+  "camera_session_background_analysis": {
+    "observed_server_log": [
+      "FigCaptureClientApplicationStateMonitor: Updating client with application state \"Backgrounded\" and layout state \"No Apps\"",
+      "captureSession_updateRunningCondition: ClientStartedSession:1 Cam/Audio:1/0 bg:1 ... shouldRun:0",
+      "FigCaptureSession: Posted notification DidStopRunning"
+    ],
+    "probe_client_identity": "RunningBoard resolves pid 49 to osservice<org.unixnu.marble.probe>; LS reports 'This process is not the executable of a bundle'",
+    "old_hook_result": "p0-de getter swizzle of -[FigCaptureClientApplicationStateMonitorClient hasBackgroundCameraAccess] did not prevent reason=1; verified live on p0-f",
+    "static_facts": {
+      "getter": "0x1a6c67ac0 = ldrb w0,[x0,#0x5f]; ret",
+      "ivar_offset": "_OBJC_IVAR_$_FigCaptureClientApplicationStateMonitorClient._hasBackgroundCameraAccess data = 0x5f",
+      "only_other_0x5f_reader": "0x1a6e9c934 (BWMemoryAnalyticsPayload.graphContainsDepthDataPipeline) - unrelated class",
+      "no_selector_or_direct_call": "no __objc_selrefs hit and no bl to 0x1a6c67ac0 in CMCapture => consumers read the ivar/config copy, so patching the getter cannot work",
+      "setter_site": "-[FigCaptureClientApplicationStateMonitorClient _setUpClientInfoWithAuditToken:] 0x1a6cfd5f0; calls _FigCaptureClientIsAllowedToRunInBackground 0x1a6cfdc98 at 0x1a6cfd714; stores flag with strb w8,[x19,#0x5f] at 0x1a6cfd734",
+      "entitlement": "com.apple.private.avfoundation.background-camera-access (string in CMCapture); probe already carries it in its ad-hoc signature, but the applicationID whitelist path still rejects a bundle-less root exec"
+    },
+    "new_fix": {
+      "source": "package/MarbleCamera/MarbleCameraProvider.m",
+      "source_sha256": "07db29977e3902d55ffc6412865e0be0976bcbdc9eaab2c92db0ab7262ed8c93",
+      "method": "swizzle _setUpClientInfoWithAuditToken:, call original, then for proc_pidpath containing /marble-probe force the runtime ivar offset (class_getInstanceVariable) to 1 and log via MarbleCameraLog",
+      "scope": "only the probe executable; all app/daemon clients keep the stock decision",
+      "rationale": "the flag is written once at client setup and then copied into the session configuration; forcing it at that point is the earliest in-process hook that the session actually consumes"
+    }
+  },
+  "p0_dg_candidate": {
+    "status": "built_not_flashed",
+    "camera_runtime": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/camera-p0dg",
+    "plugin_sha256": "af3d4117ec1829c450ee7e66e9f523aa6127c55d4fc2d7a7590ed9b38d838b7b",
+    "probe_sha256": "110f3a5061491d12adfb09cf4a4162c3b432f90aba7b0c6a24498c7a0792512e",
+    "launchd_cache_sha256": "19868b1d99781f90aea136095ad3cf0e633573f50ebee34cc867da64d7cb25bf",
+    "cdhashes": [
+      "7ecdf86faac96326ed13dd8e35c4210d37e8eb3c",
+      "f9aff3d96e23305d61216eb28c927094a9fd4b5f",
+      "bc366f2c017f81b0f807e1f6704c8bf08da4a443"
+    ],
+    "assets": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dg/persistent/assets",
+    "hashes": {
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "merged.gpuaddon": "2e0add6908aedae43c1ef1f64df798f4615920e09bc7647df34808d7beafbee0",
+      "KernelSeed.bin": "cf72357a42d0d5209c5306e63a852ef75bb9fcb86f62b024a849bdd0d3a15612",
+      "root_manifest.bin": "cb3fb93fab2e04e9f4853fd11d04ba0be7fba5dcb31bc14ddcdf7dab984da6bf",
+      "marble_persistent_boot.img": "8f5918bd0d35e05b2525fb9a97f554f945aeb0d562a2964742f2b33640d41571",
+      "volume.img": "45f7f86eae54d1d4748b1cbddc48189a32aad0e1fa57dc67099cc11fe0140854",
+      "firmware.bin": "eea3fe471484d85343bee065d5633e7c5bbc2d104b489729750b37613ef4e32b",
+      "kernel.macho.adt": "6a7d1cf2dea839d35a07441b38066857471e2908af8f73196b40fcea748e6028"
+    },
+    "manifest": {
+      "images": ["OS", "SystemOS", "KernelSeed"],
+      "rtc_calibration_restored": "4d42525443414c31c76e0f66000000003891f099ffffffff",
+      "tail_sha256_valid": true,
+      "note": "p0-dg storage image table is byte-identical to p0-df; only volume.img/boot image and recompressed addon differ"
+    },
+    "boot_args_preserved": [
+      "cpus=8",
+      "cpu_boot_timeout_secs=30",
+      "marble-sensors=2",
+      "marble-refresh-display-cache=1",
+      "marble-camera=1",
+      "marble-slpi=4",
+      "sheng-disable-jobs=com.apple.CommCenter,com.apple.lskdd,com.apple.fairplayd.H2"
+    ]
+  },
+  "open_items": [
+    "p0-dg must be flashed and the probe must log 'probe bg-access pid=... orig=0' then 'forced=1'; only then does DidStopRunning disappear and stream start produce frames",
+    "the screen stays locked (UI(Lock)); screenshot is black and app-level rotation cannot be verified until unlock, and unlocking needs a touch/HID injection channel that is unavailable while iOS owns the Apple USB identity",
+    "internal sensors still stop at the missing APPS-side FastRPC listener (fastrpcglink-apps-dsp + registry reverse calls); no mature repo implementation found",
+    "real camera hardware (OV64B40/S5K3P9SP04/IMX355/GC02M1 + CCI/CSIPHY/CSID/IFE) not ported; only the H6ISP synthetic provider exists",
+    "thermal/jank leftovers unchanged: MTLBinaryArchive unsupported, precompiled Apple pipeline library -5, WebKit prepare_submit_ibs rc=-2"
+  ]
+}

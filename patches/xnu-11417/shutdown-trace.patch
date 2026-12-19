@@ -1,0 +1,82 @@
+diff --git a/bsd/kern/kern_shutdown.c b/bsd/kern/kern_shutdown.c
+index d3d2517..cb7eca9 100644
+--- a/bsd/kern/kern_shutdown.c
++++ b/bsd/kern/kern_shutdown.c
+@@ -178,6 +178,12 @@ reboot_kernel(int howto, char *message)
+ {
+ 	int hostboot_option = 0;
+ 	uint64_t startTime;
++	extern void native_marble_shutdown_mark(const char *);
++	{
++		char marker[96];
++		snprintf(marker, sizeof(marker), "reboot_kernel howto=0x%x", howto);
++		native_marble_shutdown_mark(marker);
++	}
+ 
+ 	if ((howto & (RB_PANIC | RB_QUICK)) == (RB_PANIC | RB_QUICK)) {
+ 		panic_kernel(howto, message);
+@@ -212,6 +218,7 @@ reboot_kernel(int howto, char *message)
+ 	 * Notify the power management root domain that the system will shut down.
+ 	 */
+ 	IOSystemShutdownNotification(howto, kIOSystemShutdownNotificationStageProcessExit);
++	native_marble_shutdown_mark("shutdown: process exit notified");
+ 
+ 	if ((howto & RB_QUICK) == RB_QUICK) {
+ 		printf("Quick reboot...\n");
+@@ -230,7 +237,9 @@ reboot_kernel(int howto, char *message)
+ 		/* handle live procs (deallocate their root and current directories), suspend initproc */
+ 
+ 		startTime = mach_absolute_time();
++		native_marble_shutdown_mark("shutdown: proc_shutdown(TRUE) begin");
+ 		proc_shutdown(TRUE);
++		native_marble_shutdown_mark("shutdown: proc_shutdown(TRUE) done");
+ 		halt_log_enter("proc_shutdown", 0, mach_absolute_time() - startTime);
+ 
+ #if CONFIG_AUDIT
+@@ -247,6 +256,7 @@ reboot_kernel(int howto, char *message)
+ 
+ 		startTime = mach_absolute_time();
+ 		sync((proc_t)NULL, (void *)NULL, (int *)NULL);
++		native_marble_shutdown_mark("shutdown: sync done");
+ 
+ 		if (kdebug_enable) {
+ 			startTime = mach_absolute_time();
+@@ -269,7 +279,9 @@ reboot_kernel(int howto, char *message)
+ #endif /* DEVELOPMENT || DEBUG */
+ 		{
+ 			startTime = mach_absolute_time();
++			native_marble_shutdown_mark("shutdown: vfs_unmountall(TRUE) begin");
+ 			vfs_unmountall(TRUE);
++			native_marble_shutdown_mark("shutdown: vfs_unmountall(TRUE) done");
+ 			halt_log_enter("vfs_unmountall", 0, mach_absolute_time() - startTime);
+ 		}
+ 
+@@ -338,6 +350,11 @@ force_reboot:
+ 		hostboot_option = HOST_REBOOT_UPSDELAY;
+ 	}
+ 
++	{
++		char marker[96];
++		snprintf(marker, sizeof(marker), "shutdown: host_reboot option=0x%x", hostboot_option);
++		native_marble_shutdown_mark(marker);
++	}
+ 	host_reboot(host_priv_self(), hostboot_option);
+ 	/*
+ 	 * should not be reached
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+index d0149a6..d3c0d73 100644
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -984,6 +984,12 @@ PEInitiatePanic(void)
+ int
+ PEHaltRestartInternal(unsigned int type, uint32_t details)
+ {
++	extern void native_marble_shutdown_mark(const char *);
++	{
++		char marker[96];
++		snprintf(marker, sizeof(marker), "PEHaltRestart type=%u details=0x%x", type, details);
++		native_marble_shutdown_mark(marker);
++	}
+ 	IOPMrootDomain    *pmRootDomain;
+ 	AbsoluteTime      deadline;
+ 	thread_call_t     shutdown_hang;

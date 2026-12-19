@@ -16,7 +16,18 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--component', required=True, type=Path)
 p.add_argument('--os-root', required=True, type=Path)
 p.add_argument('--output', required=True, type=Path)
+p.add_argument('--base-cache', type=Path,
+               help='Merge the Wi-Fi job into an existing signed launchd cache instead of the raw OS cache')
+p.add_argument('--job-environment', action='append', default=[], metavar='LABEL:NAME=VALUE',
+               help='Set an environment variable on an existing OS launchd job')
 a = p.parse_args()
+job_environment = {}
+for item in a.job_environment:
+    label, _, assignment = item.partition(':')
+    name, separator, value = assignment.partition('=')
+    if not label or not name or not separator:
+        p.error('--job-environment requires LABEL:NAME=VALUE')
+    job_environment.setdefault(label, {})[name] = value
 out = a.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
 subprocess.run([sys.executable, a.component / 'tools/build-supplicant.py', '--target', 'ios'], check=True)
@@ -45,7 +56,8 @@ spec = importlib.util.spec_from_file_location('wifi_boot_runtime', script)
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 cache = out / 'xpc/launchd.plist'
-report = runtime.merge_launchd_cache(a.os_root / 'System/Library/xpc/launchd.plist', out / 'daemons', cache)
+source_cache = (a.base_cache or (a.os_root / 'System/Library/xpc/launchd.plist')).resolve()
+report = runtime.merge_launchd_cache(source_cache, out / 'daemons', cache, job_environment or None)
 report.update(runtime.sign_launchd_cache(cache))
 directories = {name: name for name in ('bin', 'etc/wifi', 'daemons', 'xpc')}
 files = {str(path.relative_to(out)): hashlib.sha256(path.read_bytes()).hexdigest()

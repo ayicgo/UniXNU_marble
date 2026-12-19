@@ -1,0 +1,83 @@
+{
+ "schema": "fox-marble-ios18/candidate-session/v1",
+ "generated_at": "2026-12-18T14:25:00+08:00",
+ "status": "unverified-host-unreachable",
+ "current_unchanged": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "device_running": "unknown after p0-db fastboot boot; no fastboot/ADB/Apple USB/RootStage USB/Wi-Fi channel observed at 14:22 CST",
+ "p0_db_failure": {
+  "candidate": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-db/persistent/assets",
+  "kernel_sha256": "d1c1df4f442db9f67f5921ed78d179a20ab87c73f5881adfd1e71521df3dcf63",
+  "boot_img_sha256": "5bd9335b24010aad386a90af41e4125c589d45e0637ff0ad3201d1dc4fab7e28",
+  "sparse_sha256": "40f54cc122d1d13e996827d83ff736142110fae24d972cb99ebd978a11c6ffbf",
+  "boot_args": "rootstage-runtime-usb=1 marble-native-services=1 cpus=8 smp=1 ... armcpu-edge=1 (872 B)",
+  "observed": "fastboot boot OKAY; macOS USB log 13:29:39 RootStage enumerated then 13:29:40 hardware connection lost with no later USB connect; Wi-Fi 192.168.74.125 unreachable, TCP 62078 closed, idevice_id empty",
+  "verified_static_differences_vs_p0_da": [
+   "kernel.macho / merged.gpuaddon / DarwinBoot.efi / UniXNU.efi identical",
+   "ADT 8 CPUs regs 0x0,0x100,0x200,0x300,0x400,0x500,0x600,0x700 vs p0-da 7 CPUs regs 0x0,0x200..0x700 (new physical CPU1 0x100)",
+   "boot args only usb owner/native-services/cpus triples plus baseline additions"
+  ],
+  "root_cause": "not proven; no host channel or kernel log. Static candidates: (1) physical CPU1 (0x100) is newly managed by XNU in 8-core ADT; current ArmCpu links processor_start to processor_start_from_kext (no-op), last helper calls ml_cpu_init_completed early and processor_wait_for_start defaults to cpu_boot_timeout_secs=1; if CPU1 parks/fails to reach scheduler this panics; (2) mode-1 native USB path native_marble_usb_start() hardwareStart runs synchronously in prepareDataHandoff before UFS/Wi-Fi service; (3) early native-services RTC prepareHardwareRtc mapping is new in this configuration; (4) 16G window loader-data/mailbox overlap was reviewed and looks excluded but remains unproven without boot log."
+ },
+ "source_fixes": [
+  {
+   "path": "package/RootWatchdogPolicy.c",
+   "sha256": "dffc77cadebf399c8ec72d1932342d1beabc9fb8d5e4633ce5d2a0d63cc4777c",
+   "change": "add com.apple.lskdd and com.apple.fairplayd.H2 to board_bg_jobs so disabled.plist suppresses the 1 Hz lskdd crash loop"
+  },
+  {
+   "path": "package/MarbleProbe/MarbleProbe.m",
+   "sha256": "cb5aefde99a46eafba29b9be72b6443d7fb1e03a5f3ebc06ae1a267dd7932cf6",
+   "change": "probe now runs one follow-up capture pass after initial probe and exits instead of 6x 20s periodic rounds plus 3600s runloop"
+  }
+ ],
+ "kernel_p0dc": {
+  "kernel_fixed_sha256": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+  "kernel_native_sha256": "6899362d009dbd261b8724ab16e70bc556829efa742d919b3003a88410390be2",
+  "fileset": "p0dc-root symlink pack root"
+ },
+ "candidates": {
+  "p0-dc": {
+   "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dc/persistent/assets",
+   "kernel_sha256": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+   "gpuaddon_sha256": "e6e79e9963f9f04d16e98e6974fa5c91feb75632c86727a667f247fbecccfe5a",
+   "kernel_seed_sha256": "207d06ebac932a5ed73d0ede866212010596197ed32a7b3a802bd817568b8e04",
+   "root_manifest_sha256": "9d3793b2262a3d895e687c524ddb0de08ee66e1cbeff6c635a6884311eacc4e0",
+   "sparse_sha256": "2e8618d08b611e31bf74576bf89536c21dca2ec9c9750bf47e7da65ca2ab7fc9",
+   "boot_img_sha256": "ddf410c40240e977bbfb1871ab5198507911a29c09bfb645c1a0ca22c154e0bd",
+   "boot_args_len": 931,
+   "note": "8-core kernel Apple USB, watchdog kernel+arg fix, one-shot probe, 1s CPU boot timeout"
+  },
+  "p0-dd": {
+   "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dd/persistent/assets",
+   "kernel_sha256": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+   "gpuaddon_sha256": "e6e79e9963f9f04d16e98e6974fa5c91feb75632c86727a667f247fbecccfe5a",
+   "kernel_seed_sha256": "4512eaa85c492c44c5713acc2c9c156a82ca9963dd1d6dc619840d2f242d5a26",
+   "root_manifest_sha256": "f5946e135b2a3349a828b272e2ef39682772b3aef342410a8873256a3113092c",
+   "sparse_sha256": "63a51c158e13ab71d6c048b290ebe738f0df55dc87184c1048126a5d7a733c7e",
+   "boot_img_sha256": "ce04302758fb63917b78106ee007756df82c40d757d57cb2f61cdc659a524f28",
+   "boot_args_len": 956,
+   "note": "p0-dc plus cpu_boot_timeout_secs=30 diagnostic safeguard for 8-core bring-up"
+  }
+ },
+ "camera_runtime": {
+  "path": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/camera-p0db",
+  "probe_sha256": "db1289eb5a982bc951b2fea34424489f2e9cb69b43015e10568cb5bf4471f055",
+  "launchd_sha256": "50e4c5dc54dc58da4546fdf11457e4b18c64ed8e9c026585d85b196c551abfa7"
+ },
+ "firmware": {
+  "work": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dc-uefi",
+  "MarbleBootstrap.efi_sha256": "5a4a23c2fb61708cc55142c630c5ca69ee4240717e9d44f5cb059e014f037873",
+  "UniXNU.efi_sha256": "4a2fd50b7e07750c69230137bc89c641cf5be43c44682e92fc9a265f61de5896",
+  "DarwinBoot.efi_sha256": "1b404181387394c36f6eae75d6136ebb608d69317340d47ce8dcc2a091e10fda"
+ },
+ "blocked": [
+  "device has no fastboot/ADB/Apple USB/RootStage USB/network channel since p0-db boot at 13:29; flashing/verification of p0-dc/p0-dd cannot proceed until physical recovery to fastboot/recovery",
+  "system reminder prohibits reboot/shutdown commands and further MarblePanic reboot-logic checks",
+  "battery/camera/sensors/display live verification blocked by same channel loss"
+ ],
+ "not_done": [
+  "no live verification of lskdd/probe fixes or 8-core CPU1 boot",
+  "no flash of p0-dc/p0-dd; docs/build-manifest current left at fix2",
+  "camera real sensor capture and real SLPI/SSC sensors remain at prior p0-cr stage; no new camera/sensor code changes"
+ ]
+}

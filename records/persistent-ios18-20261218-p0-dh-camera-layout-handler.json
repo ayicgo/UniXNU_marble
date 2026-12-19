@@ -1,0 +1,134 @@
+{
+  "schema": "unixnu-marble-verification-v1",
+  "recorded_at": "2026-12-18 21:50 CST",
+  "device": {
+    "model": "Redmi Note 12 Turbo (marble)",
+    "soc": "SM7475-AB V53",
+    "ram_gib": 16,
+    "product": "iPhone18,1 (documented identity; live usbmux reports ProductType iPhone16,2)",
+    "os": "iOS 18.7.11 22H384",
+    "data_gib": 128,
+    "fastboot_serial": "b8b252c5",
+    "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+    "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+  },
+  "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "current_changed": false,
+  "device_state_at_record": {
+    "running_image": "p0-dg (same kernel 1752b92e) on iOS via Apple USB",
+    "fastboot_devices": "empty",
+    "usb_devices": [
+      "0x5ac:0x12a8 Apple iPhone 000080209C4E7B1A2D3F5E61",
+      "no 0x18d1 RootStage/runtime interface"
+    ],
+    "restart_or_shutdown_performed": false,
+    "reason": "system rule forbids restart/shutdown; device stays on p0-dg iOS",
+    "live_processes": {
+      "cameracaptured": 57,
+      "locationd": 66,
+      "marble-probe": "exited"
+    },
+    "screen": "dvt screenshot 1080x2400 fully black (last verified 21:00 CST)"
+  },
+  "static_analysis": {
+    "bg_field": "session+0x170 = (applicationState == 1) where 1=Backgrounded, 2=Foregrounded",
+    "pipeline": [
+      "-[FigCaptureClientApplicationStateMonitor _updateClientStateCondition:newValue:] 0x1a6c66c88",
+      "_resolveApplicationState 0x1a6c675d0 -> monitor+0x5c (appState)",
+      "_resolveAggregateLayoutState 0x1a6c674ec -> monitor+0x7c (layoutState, 0=No Apps)",
+      "0x1a6c67024 objc_msgSend$applicationAndLayoutStateHandler (stub 0x1a73b3a00, getter 0x1a6c67d60 reads client+0x88 block)",
+      "0x1a6c6704c blraa block(pid, appState, layoutState)",
+      "block 0x1a6c67d10 -> captureSession_updateSessionStateWithApplicationAndLayoutState 0x1a6c3bc98",
+      "[session+0x170]=bg=(appState==1); [0x171]=multitasking=(layout in {3,4}); [0x172]=(layout==3); [0x173]=pip=(layout==4)",
+      "captureSession_updateRunningCondition 0x1a6cea9f0: ClientStartedSession=1 && Cam=1 && bg=0 && others 0 -> shouldRun=1 (0x1a6ceab54..0x1a6ceabd8)"
+    ],
+    "probe_values": {
+      "clientType": 7,
+      "clientType_name": "Unsupported Nonstandard",
+      "bksApplicationState": 0,
+      "bks_name": "Unknown",
+      "layoutState": 0,
+      "layout_name": "No Apps"
+    },
+    "why_type7_always_backgrounded": [
+      "+_applicationStateForBKSApplicationState:clientType:backgroundCameraAccess: 0x1a6c67b6c: bksState 0 gives 2 only for clientType 6 or 8, otherwise 1 -> 1",
+      "0x1a6c67670 appState==2 false -> 0x1a6c67678 w20=1 -> 0x1a6c67684 cmp clientType,#3; b.ne 0x1a6c6792c -> return 1",
+      "+_applicationStateForClientLayoutState:clientType:backgroundCameraAccess: 0x1a6c67ac8: only clientType 1/2/3/5 consult backgroundCameraAccess; type 7 -> 0x1a6c67b40 returns 1"
+    ],
+    "p0_de_getter_swizzle_verdict": "ineffective by design: clientType 7 ignores hasBackgroundCameraAccess",
+    "p0_dg_hook_verdict": {
+      "log": "cameracaptured 04:38:33.790 MarbleCamera: _setUpClientInfoWithAuditToken: missing; probe hook skipped",
+      "cause": "class_getInstanceMethod(FigCaptureClientApplicationStateMonitorClient, \"_setUpClientInfoWithAuditToken:\") returned NULL",
+      "also": "call site 0x1a6cd6e24 is a direct bl (devirtualized), not objc_msgSend",
+      "correction": "probe start/hid logs at 04:40:02 DID appear; earlier 'os_log dropped' claim retracted"
+    },
+    "swizzlable_point": "applicationAndLayoutStateHandler getter invoked via objc_msgSend stub 0x1a73b3a00 at 0x1a6c67024"
+  },
+  "p0_dh": {
+    "status": "built and packed; NOT flashed (device on iOS)",
+    "source_change": "package/MarbleCamera/MarbleCameraProvider.m: removed _setUpClientInfoWithAuditToken: hook; swizzle -[FigCaptureClientApplicationStateMonitorClient applicationAndLayoutStateHandler]; only for applicationID org.unixnu.marble.probe return Block_copy wrapper that maps appState 1 -> 2; other clients unchanged",
+    "source_sha256": {
+      "package/MarbleCamera/MarbleCameraProvider.m": "49cc16ef294db813b364495b3e501c3eac89866be04e5b8a21f6c60b682601ad"
+    },
+    "camera_runtime": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/camera-p0dh",
+    "plugin_sha256": "8d0ebbd66a31af3a64ab8b502cc1bf044f1e41537af9ee9c5703d45e4f77ea9a",
+    "cdhashes": [
+      "52798053015f9ae5a6c99209415af596364a8f7f",
+      "f9aff3d96e23305d61216eb28c927094a9fd4b5f",
+      "bc366f2c017f81b0f807e1f6704c8bf08da4a443"
+    ],
+    "trustcache_contains_new_cdhash": true,
+    "assets_dir": "/Volumes/Untitled/marble/FOX/outputs/UniXNU_marble/ios18-port/native-metal/p0-dh/persistent/assets",
+    "sha256": {
+      "merged.gpuaddon": "25f837de615ce06404eef56a2f8f5ea8e81320cdc3ac8233f03a4ac18cf22d26",
+      "firmware.bin": "fb93f5c45e795e94aff7ef91d90edbae5adbb44fdae6ece61e3831934ac4715b",
+      "volume.img": "9e9bb6054a0fa11fc663aee9231fb0e4817690f66407a1e3cdcb5cc0da77f000",
+      "marble_persistent_boot.img": "a208b3041b39914016f366bb432522143865431e193338a37061db428ad1bf09",
+      "root_manifest.bin": "cb3fb93fab2e04e9f4853fd11d04ba0be7fba5dcb31bc14ddcdf7dab984da6bf",
+      "KernelSeed.bin": "cf72357a42d0d5209c5306e63a852ef75bb9fcb86f62b024a849bdd0d3a15612",
+      "kernel.macho": "1752b92ee221fc6b09acbfae02b467371e6c2dbcb4ed0cc971c8eb6feb52fe2f",
+      "kernel-update.sparse": "5faba67a7d44375544b77e61790f03b4e92c72a003d6a6275f3376919af0dd0a",
+      "stage/EFI/UniXNU/Payloads/kernel.macho.adt": "6a7d1cf2dea839d35a07441b38066857471e2908af8f73196b40fcea748e6028",
+      "stage/EFI/UniXNU/Payloads/kernel.macho.gpuaddon": "25f837de615ce06404eef56a2f8f5ea8e81320cdc3ac8233f03a4ac18cf22d26",
+      "stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": "36e913237c9b535194d8eb7d27853f430ed9c29267d18be03abf5a2208678a5c"
+    },
+    "rtc_calibration_restored": true,
+    "boot_args_equal_to_p0_dg": true,
+    "storage_images_same_except_paths": true,
+    "flash_commands": [
+      "fastboot -s b8b252c5 flash unixnu kernel-update.sparse",
+      "fastboot -s b8b252c5 flash boot_b marble_persistent_boot.img",
+      "fastboot -s b8b252c5 --set-active=b",
+      "fastboot -s b8b252c5 boot marble_persistent_boot.img"
+    ]
+  },
+  "acceptance": [
+    "syslog: MarbleCamera: probe layout-state hook installed",
+    "syslog: probe layout-state handler wrapped; probe layout-state: app 1->2",
+    "FigCaptureSessionCreate PID probe followed by updateRunningCondition bg:0 shouldRun:1",
+    "probe capture: session frames>0; no VideoDeviceNotAvailableInBackground"
+  ],
+  "unresolved": {
+    "sensors": "8 SUID queries all n=0; sensorspd not up; missing APPS-side FastRPC listener; no implementation in gts7xlwifi/PaganiSensors/dby-w09/whyred/nuwa/raphael/sheng-ref; only synthetic gravity (marble-sensors=2)",
+    "real_camera_hardware": "not ported (OV64B40/S5K3P9SP04/IMX355/GC02M1 + CCI/CSIPHY/CSID/IFE); H6ISP test pattern only",
+    "rotation": "kernel->HID path OK; home screen does not rotate by design; app-level verification blocked by lock/off screen",
+    "thermal_stutter_display": [
+      "MTLBinaryArchive is unsupported",
+      "precompiled Apple pipeline library unsupported (-5)",
+      "WebKit prepare_submit_ibs rc=-2"
+    ],
+    "screen_black": "dvt screenshot 1080x2400 all black; lock/off vs compositor unresolved",
+    "product_type_mismatch": "usbmux ProductType iPhone16,2 vs documented iPhone18,1"
+  },
+  "open_items": [
+    "p0-dh not flashed: device on p0-dg iOS, no fastboot/RootStage USB, restart forbidden",
+    "if applicationAndLayoutStateHandler class_getInstanceMethod is NULL on device, fall back to swizzling initWithAuditToken:mediaEnvironment:forThirdPartyTorch:applicationAndLayoutStateHandler: (objc_msgSend stub call at 0x1a6cd6d6c)",
+    "camera data path still blocked by bg:1 -> shouldRun:0 in p0-dg",
+    "internal sensors, real camera hardware, rotation app-level, thermal/stutter/display, screen lock"
+  ],
+  "records": {
+    "handoff_doc": "docs/HANDOFF-2026-12-18-p0-dg.md (§4.1 fix, §11 p0-dh)",
+    "verification_index": "docs/verification-index.md top chapter 2026-12-18 21:50 CST",
+    "previous_record": "records/persistent-ios18-20261218-p0-dg-verified.json"
+  }
+}

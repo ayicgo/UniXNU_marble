@@ -1,0 +1,50 @@
+{
+ "schema": "unixnu-marble-verification-v1",
+ "recorded_at": "2026-12-18 22:55 CST",
+ "device": {
+  "model": "Redmi Note 12 Turbo (marble)",
+  "os": "iOS 18.7.11 22H384",
+  "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61"
+ },
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "current_changed": false,
+ "image": "p0-di",
+ "action": "pymobiledevice3 developer dvt launch com.apple.camera (pid 559, 06:43:31 device clock)",
+ "logs": [
+  "/tmp/p0di3.logarchive",
+  "/tmp/p0di4.logarchive",
+  "/tmp/p0di4_show.txt"
+ ],
+ "timeline": [
+  "06:43:31.442 Re-using prewarming session for com.apple.camera (0x13d420000, old pid 340); Detached -> Attached; clientType: Application; bg:1",
+  "06:43:31.755 captureSession_SetConfiguration ID 1 -> Notifications disabled, dropping ConfigurationDidBecomeLive notification",
+  "06:43:31.786 Failed to get device BuiltInTripleCamera position:1; Failed to find device BackTriple for mode Photo. Falling back to BackWide",
+  "06:43:31.792-793 Failed to get device BuiltInWideAngleCamera position:1; Failed to find device BackWide; Attempting to configure a mode with out a preset or device format!",
+  "06:43:31.811 AVCaptureDeviceInput initWithDevice: (null) failed (-11814); unsupported session preset AVCaptureSessionPresetInputPriority on device (null)",
+  "06:43:31.848 Terminating app due to uncaught exception NSInvalidArgumentException: -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]; pid 559 exits"
+ ],
+ "root_cause_hypothesis": "Camera.app requires a built-in camera device (Back Triple/WideAngle, position 1); our H6ISP CMIOExtension device appears as AVCaptureDeviceTypeExternal position 0 and is not selected; p0-dh fresh-session variant failed later with bwGraph.graph assert (-12780) from an empty/invalid configuration",
+ "related_prior": "p0-dh 05:45:29 Camera pid 332: commitInflightConfiguration no configuration to commit ... coalesced -> bwGraph.graph assert (FigCaptureSession.m:10457) -> -12780 fatal -> DidStopRunning",
+ "next": [
+  "static check CMCapture CMIOExtension deviceType/position mapping: _updateCMIOExtensionDevices 0x1a6d6860c, CMIOExtensionFigCaptureDeviceCreateInternal 0x1a6e2dae4, cmioefcd_cmioExtensionPropertyForDevicePropertyKey 0x1a6e2ed20"
+ ],
+ "records": [
+  "docs/HANDOFF-2026-12-18-p0-dg.md",
+  "docs/verification-index.md"
+ ],
+ "static_notes": {
+  "AVCaptureFigVideoDevice_deviceType": "0x1a272bd24 AVFCapture; reads kFigCaptureSourceAttributeKey_DeviceType int; jump table 2..20",
+  "enum_map": "2/11 BuiltInWideAngleCamera, 3 BuiltInTelephotoCamera, 4 BuiltInDualCamera, 6/12 BuiltInTrueDepthCamera, 7 BuiltInUltraWideCamera, 8 BuiltInDualWideCamera, 9 BuiltInTripleCamera, 10 BuiltInTimeOfFlightCamera, 13 BuiltInLiDARDepthCamera, 14 DeskViewCamera, 15 External, 16 ContinuityCamera, 17/18 BuiltInWideAngleMetadataCamera, 19 BuiltInUltraWideAngleMetadataCamera, 20 BuiltInInfraredMetadataCamera",
+  "position": "-[AVCaptureFigVideoDevice position] 0x1a2738618 returns ivar; figCaptureSourcePosition 0x1a274d7e0 reads Position attribute",
+  "camera_app_queries": "only BuiltInTripleCamera(9)/BuiltInWideAngleCamera(2) at position 1 (back)",
+  "serialization_path": {
+   "captureSourceServer_createSerializedSource": "0x1a6bd3f3c; reads kFigCaptureSourceAttributeKey_DeviceType slot 0x1e7b4e3e0 -> int; (type-15)<2 external flag at 0x1a6bd4094; reads another attr slot 0x1e7b4e8e8",
+   "callers": [
+    "captureSourceServer_handleCopySourcesMessage 0x1a6c38568",
+    "captureSourceServer_handleCopyProxySourceMessage 0x1a6f03800"
+   ],
+   "client_side": "FigVideoCaptureSourceCreateWithSourceInfo 0x1a6bfbe04 sole caller FigCaptureSourceCopySourcesForClientAuditToken 0x1a6c5fb7c",
+   "conclusion": "deviceType/position delivered to clients from cameracaptured source attributes; need hook at source attribute creation or serialization (not implemented yet)"
+  }
+ }
+}

@@ -1,0 +1,310 @@
+{
+  "schema": "fox-marble-ios18/fix2-baseline/v1",
+  "created_at": "2026-12-17 14:40 CST",
+  "name": "fix2-baseline-20261217",
+  "truth_current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+  "baseline_dir": "outputs/UniXNU_marble/ios18-port/native-metal/baselines/fix2-20261217",
+  "source_candidate": "outputs/UniXNU_marble/ios18-port/native-metal/upstream-merge-c759a86-fix2-mesa-v115",
+  "source_freeze": {
+    "unixnu_marble": {
+      "path": "work/UniXNU-marble",
+      "tag": "marble-fix2-baseline-20261217",
+      "tag_commit": "a2771cfb3273f4b7a9e4d7859c95542a138ca628",
+      "fix2_artifact_commit": "5b93fc181",
+      "fix2_artifact_commit_subject": "feat(marble): persistent iOS 18.7.11 USB boot, 128 GiB Data and NativeMetal fix2 AIR optimizations",
+      "post_fix2_worktree_patch": "records/baselines/post-fix2-unixnu-marble.patch",
+      "post_fix2_worktree_patch_sha256": "1c7fb3542ee4827f123d9a45183a70b9af19e59605d1222d601d6fcb614a8cf2",
+      "post_fix2_untracked_paths": [
+        "ios18/source/scripts/test-rust-pac-rewrite.py",
+        "records/persistent-ios18-20261217-native-metal-p0-all-candidate.json"
+      ],
+      "note": "Tag freezes committed fix2 baseline; post-fix2 working-tree changes (P0 candidate, diagnostics, 8-core script defaults, docs) are outside the tag and saved as patch."
+    },
+    "native_metal": {
+      "path": "work/upstream/NativeMetal",
+      "branch": "port/marble-a725-ios18",
+      "tag": "marble-fix2-baseline-20261217",
+      "tag_commit": "78bc9b7256eeef91c682ccb5302bc15dd278fb43",
+      "base_merge_commit": "c759a86896a71afb9b49b6d270871ea5ca7272fa",
+      "official_upstream": "9ab2d5afa41a32601cbdb9a6d870a22409c403e9",
+      "post_fix2_worktree_patch": "records/baselines/post-fix2-native-metal.patch",
+      "post_fix2_worktree_patch_sha256": "ec383d851c712e9dfd589be33c2aff9533c8b07c1e00188fa1ac89ff2d0dc8b8",
+      "note": "Tag freezes fix2 NativeMetal commit; P0-2 uncommitted changes in NativeAdrenoMetalV2.mm and native-metal-v2-ffi/src/lib.rs are outside the tag and saved as patch."
+    },
+    "mesa_patch": {
+      "path": "records/persistent-ios18-20261217-native-metal-fix2-mesa.patch",
+      "sha256": "10f35938945b25187eaa33b0e10295a2ffd5ad2ecfbf87fd811829bc6aab698a",
+      "included_in_baseline_metadata": true
+    }
+  },
+  "device_observation": {
+    "time": "2026-12-17 14:40 CST",
+    "device": "marble SM7475-AB V53 16GiB serial b8b252c5",
+    "mode": "read-only quickstate snapshot; no device control actions",
+    "expected_boot_image_sha256": "40f8830a648c03b7a7e1b28c4fa5668fb00a2959ae69dc53bee25768bd6d71b1",
+    "expected_kernel_sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641",
+    "snapshot_file": "device-observation.txt",
+    "install_backup_file": "persistent/install-backup/installation.json",
+    "note": "Device remains on fix2 baseline; observation shows live services and display transfers; no reboot/reflash performed."
+  },
+  "key_artifacts": {
+    "marble_persistent_boot.img": {
+      "path": "persistent/assets/marble_persistent_boot.img",
+      "bytes": 48439296,
+      "sha256": "40f8830a648c03b7a7e1b28c4fa5668fb00a2959ae69dc53bee25768bd6d71b1"
+    },
+    "kernel_macho": {
+      "path": "persistent/assets/kernel.macho",
+      "bytes": 60882944,
+      "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+    },
+    "KernelSeed_bin": {
+      "path": "persistent/assets/KernelSeed.bin",
+      "bytes": 73256960,
+      "sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9"
+    },
+    "root_manifest_bin": {
+      "path": "persistent/assets/root_manifest.bin",
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "merged_gpuaddon": {
+      "path": "persistent/assets/merged.gpuaddon",
+      "bytes": 46323760,
+      "sha256": "4d781d0c8c206e89571fbfdb362f23327ac52857d27f8bc8bf16721ad7b31dea"
+    },
+    "firmware_bin": {
+      "path": "persistent/assets/firmware.bin",
+      "bytes": 48423210,
+      "sha256": "eb2d30bc186b37ba3a0bf18c89af5510a36d998cef95a413cbd5c1f6f97cadff"
+    },
+    "volume_img": {
+      "path": "persistent/assets/volume.img",
+      "bytes": 51380224,
+      "sha256": "277b8ce8ace86682020d93d652c4c170632820d2f305954d0322e07b9f86d246"
+    },
+    "persistent_boot_json": {
+      "path": "persistent/assets/persistent-boot.json",
+      "bytes": 3884,
+      "sha256": "d3395874e67e7a8d48b2f7b0103c618ea7419b89c731b85d2a0e4b19b8a3e8d4"
+    },
+    "metal_gpuaddon": {
+      "path": "userspace/metal.gpuaddon",
+      "bytes": 40033696,
+      "sha256": "bccba71e4d9496a51f95c4a4dd2a264a8f95fa91174592265e00ca238e8ef0ca"
+    },
+    "owner_trustcache": {
+      "path": "userspace/owner.trustcache",
+      "bytes": 72,
+      "sha256": "cc13ed41af8e7c6882d733e6fd89bd5b4ad0776007f78c477f9eea99aaae4292"
+    },
+    "userspace_json": {
+      "path": "userspace/userspace.json",
+      "bytes": 2511,
+      "sha256": "8f194eaf7135647c032faa567476d2764038be347713dabfb037ffb80783695d"
+    },
+    "NativeAdrenoMetal": {
+      "path": "userspace/NativeAdrenoMetal.bundle/NativeAdrenoMetal",
+      "bytes": 9342272,
+      "sha256": "06a4ec1d0d74968e30c4b0bc00bad74ca6a8d66e9bec4e197d74ec933e88a6d8"
+    },
+    "MarblePhoneUI_dylib": {
+      "path": "userspace/NativeAdrenoMetal.bundle/MarblePhoneUI.dylib",
+      "bytes": 97840,
+      "sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4"
+    },
+    "build_manifest": {
+      "path": "metadata/build-manifest.json",
+      "bytes": 12040,
+      "sha256": "dfdb21333239964d0a76f12d03567c72020dff7c210d558e02d145085621a8c6"
+    },
+    "fix2_record": {
+      "path": "metadata/persistent-ios18-20261217-native-metal-fix2.json",
+      "bytes": 16120,
+      "sha256": "9f115c1478820ec6500abf06b837a9ec9621e643908dec1aec31ef1785501fdf"
+    },
+    "fix2_mesa_patch": {
+      "path": "metadata/persistent-ios18-20261217-native-metal-fix2-mesa.patch",
+      "bytes": 20464,
+      "sha256": "10f35938945b25187eaa33b0e10295a2ffd5ad2ecfbf87fd811829bc6aab698a"
+    }
+  },
+  "files": {
+    "device-observation-meta.txt": {
+      "bytes": 24,
+      "sha256": "c588db4497c2ca37e086f5df0e12cc020afa294d50b65c8adeeaff6f6799ffc8"
+    },
+    "device-observation.txt": {
+      "bytes": 297,
+      "sha256": "84300baedf95772d0847290861d66cd9d57990daa28b15570870ee4f705fc627"
+    },
+    "metadata/CURRENT.json": {
+      "bytes": 838,
+      "sha256": "a3f2847b540d01b5562a052f714d50b6b2701640a362f9a71d00018b9e738d46"
+    },
+    "metadata/build-manifest.json": {
+      "bytes": 12040,
+      "sha256": "dfdb21333239964d0a76f12d03567c72020dff7c210d558e02d145085621a8c6"
+    },
+    "metadata/persistent-ios18-20261217-native-metal-fix2-mesa.patch": {
+      "bytes": 20464,
+      "sha256": "10f35938945b25187eaa33b0e10295a2ffd5ad2ecfbf87fd811829bc6aab698a"
+    },
+    "metadata/persistent-ios18-20261217-native-metal-fix2.json": {
+      "bytes": 16120,
+      "sha256": "9f115c1478820ec6500abf06b837a9ec9621e643908dec1aec31ef1785501fdf"
+    },
+    "persistent/assets/BootShim.S": {
+      "bytes": 2598,
+      "sha256": "1fbb88dd1fd798d780e647d9b3f50a27ce30be0f053c3c2f8e5c20cb2e54c19e"
+    },
+    "persistent/assets/BootShim.S.orig": {
+      "bytes": 1985,
+      "sha256": "a5c7e024cb5b90d0e0b7966393d74e7b0aae0b97eca4775a5004faf97d4bed1b"
+    },
+    "persistent/assets/BootShim.bin": {
+      "bytes": 368,
+      "sha256": "64d5950d6d0ee6120e3768b8e73204de44dbd10b7a0c16563d21312e2ba5526f"
+    },
+    "persistent/assets/BootShim.elf": {
+      "bytes": 1320,
+      "sha256": "2e9732234126e11b3b953534189689f425d4ebfc59717680a4e8f78057cdbed2"
+    },
+    "persistent/assets/KernelSeed.bin": {
+      "bytes": 73256960,
+      "sha256": "eb421eb629a8495a7550ade8bda9881f8a99ccbfb21c6d0382afc5409cd1ebc9"
+    },
+    "persistent/assets/firmware.bin": {
+      "bytes": 48423210,
+      "sha256": "eb2d30bc186b37ba3a0bf18c89af5510a36d998cef95a413cbd5c1f6f97cadff"
+    },
+    "persistent/assets/kernel.macho": {
+      "bytes": 60882944,
+      "sha256": "d59a8b3993590cac28e52252280908eb9986c52fd3c5cc7e4173a72054863641"
+    },
+    "persistent/assets/marble_persistent_boot.img": {
+      "bytes": 48439296,
+      "sha256": "40f8830a648c03b7a7e1b28c4fa5668fb00a2959ae69dc53bee25768bd6d71b1"
+    },
+    "persistent/assets/merged.gpuaddon": {
+      "bytes": 46323760,
+      "sha256": "4d781d0c8c206e89571fbfdb362f23327ac52857d27f8bc8bf16721ad7b31dea"
+    },
+    "persistent/assets/persistent-boot.json": {
+      "bytes": 3884,
+      "sha256": "d3395874e67e7a8d48b2f7b0103c618ea7419b89c731b85d2a0e4b19b8a3e8d4"
+    },
+    "persistent/assets/root_manifest.bin": {
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "persistent/assets/stage/EFI/UniXNU/Payloads/DarwinBoot.efi": {
+      "bytes": 45056,
+      "sha256": "1b404181387394c36f6eae75d6136ebb608d69317340d47ce8dcc2a091e10fda"
+    },
+    "persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.adt": {
+      "bytes": 79844,
+      "sha256": "1ef777375bbec1b702d25791745ac4021f21b7d66ec71daed474856aa9254289"
+    },
+    "persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.gpuaddon": {
+      "bytes": 46323760,
+      "sha256": "4d781d0c8c206e89571fbfdb362f23327ac52857d27f8bc8bf16721ad7b31dea"
+    },
+    "persistent/assets/stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": {
+      "bytes": 81024,
+      "sha256": "494e0dfe6ea0a5c46832b1090afda9c5c5dde964e5377ce08bf2b833fce03fd6"
+    },
+    "persistent/assets/stage/EFI/UniXNU/UniXNU.efi": {
+      "bytes": 104448,
+      "sha256": "4a2fd50b7e07750c69230137bc89c641cf5be43c44682e92fc9a265f61de5896"
+    },
+    "persistent/assets/stage/EFI/UniXNU/unixnu.toml": {
+      "bytes": 923,
+      "sha256": "290b06beac8480b7a753524fe4a3d69db4d98d9985923c53b14db90fceb7db14"
+    },
+    "persistent/assets/storage_images.json": {
+      "bytes": 950,
+      "sha256": "05110e6b052d57abc670589176d715abb2a06f3c6488c79cd2010352ba47323e"
+    },
+    "persistent/assets/volume.img": {
+      "bytes": 51380224,
+      "sha256": "277b8ce8ace86682020d93d652c4c170632820d2f305954d0322e07b9f86d246"
+    },
+    "persistent/install-backup/boot_b.before.img": {
+      "bytes": 46970368,
+      "sha256": "fa67453b95897fc7e29b8cfc3884c078fe18f5c2cddd0531a70e3644aff729c4"
+    },
+    "persistent/install-backup/installation.json": {
+      "bytes": 525,
+      "sha256": "30c3920f06b0565eb8fef87610f0d4f76b4d05125cd7aef937b0ddf4c4f31ead"
+    },
+    "persistent/install-backup/root_manifest.before.bin": {
+      "bytes": 4096,
+      "sha256": "58f50244d9af0233714df3e6a07ea72d66522e99543cddf069acb24629978e9d"
+    },
+    "persistent/install-backup/slot-metadata.primary.before.bin": {
+      "bytes": 20480,
+      "sha256": "a905802c3c956f946ab6302d11162ae6b802d640408598e898bb1d2fb5a1a94b"
+    },
+    "persistent/install-backup/slot-metadata.primary.bin": {
+      "bytes": 20480,
+      "sha256": "b9936d38a8280b480ba46d29d40762844160bc24e609fd2b9f496707191f5469"
+    },
+    "persistent/install-backup/slot-metadata.secondary.before.bin": {
+      "bytes": 16384,
+      "sha256": "6b8c6aaddbfa8a8651cb170d37a36ebf0cc26320b456d488b4b48a714af0a996"
+    },
+    "persistent/install-backup/slot-metadata.secondary.bin": {
+      "bytes": 16384,
+      "sha256": "9f564fbb6aa3fcc51d629a653137e3567078269e100870ca432b27dfed4da8d1"
+    },
+    "userspace/NativeAdrenoMetal.bundle/CIKernelMetalLib.h": {
+      "bytes": 12818,
+      "sha256": "30c156f182557ca9915970182a8356442959110f528d109646b2ffa89319f947"
+    },
+    "userspace/NativeAdrenoMetal.bundle/Info.plist": {
+      "bytes": 622,
+      "sha256": "ec13eaa79e81f960a394b074de8b973564211b60521e2308da2d11cbab0ed5db"
+    },
+    "userspace/NativeAdrenoMetal.bundle/MarblePhoneUI.dylib": {
+      "bytes": 97840,
+      "sha256": "626de3f3c22d53f32dd397bb18731dd3591c76fff775d9c80948f0d7c64949f4"
+    },
+    "userspace/NativeAdrenoMetal.bundle/NativeAdrenoMetal": {
+      "bytes": 9342272,
+      "sha256": "06a4ec1d0d74968e30c4b0bc00bad74ca6a8d66e9bec4e197d74ec933e88a6d8"
+    },
+    "userspace/NativeAdrenoMetal.bundle/QuartzCore.metallib": {
+      "bytes": 6370896,
+      "sha256": "e55ea3087accf9b80ef1fe0ea9106d271744e71448b4ae4a310126da4f0ba72e"
+    },
+    "userspace/NativeAdrenoMetal.bundle/_CodeSignature/CodeResources": {
+      "bytes": 2690,
+      "sha256": "c526be814dbc1d958f66d447f07c5958667d6b933edc033bfbc38c304c77f2e3"
+    },
+    "userspace/NativeAdrenoMetal.bundle/gpu-build.json": {
+      "bytes": 214,
+      "sha256": "49e62cb12a0e1dc2c268fbabdd8bcc5259d78381c36c3d8f46db1b659306ef2e"
+    },
+    "userspace/install.log": {
+      "bytes": 1434,
+      "sha256": "ad1450eda96b98baabc5548ba04c8e9bd92d60b9365204cde1e0494cd77109e3"
+    },
+    "userspace/metal.gpuaddon": {
+      "bytes": 40033696,
+      "sha256": "bccba71e4d9496a51f95c4a4dd2a264a8f95fa91174592265e00ca238e8ef0ca"
+    },
+    "userspace/owner.trustcache": {
+      "bytes": 72,
+      "sha256": "cc13ed41af8e7c6882d733e6fd89bd5b4ad0776007f78c477f9eea99aaae4292"
+    },
+    "userspace/pack.log": {
+      "bytes": 316,
+      "sha256": "1206f248c60da8b741824415bce40aa069885d161b13aca00badf18ec9967c10"
+    },
+    "userspace/userspace.json": {
+      "bytes": 2511,
+      "sha256": "8f194eaf7135647c032faa567476d2764038be347713dabfb037ffb80783695d"
+    }
+  }
+}

@@ -83,7 +83,7 @@ static void run(const char *test, std::vector<int> expected) {
 }
 int main() {
     IOLock lock=0;
-    assert(!native_resident_usb_needs_poll());
+    assert(native_resident_usb_needs_poll());
     usb_host=&lock;
     assert(native_resident_usb_needs_poll());
     usbDoorbell=true;

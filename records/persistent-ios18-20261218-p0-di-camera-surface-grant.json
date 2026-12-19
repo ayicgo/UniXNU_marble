@@ -1,0 +1,127 @@
+{
+ "schema": "unixnu-marble-verification-v1",
+ "recorded_at": "2026-12-18 22:15 CST",
+ "device": {
+  "model": "Redmi Note 12 Turbo (marble)",
+  "soc": "SM7475-AB V53",
+  "ram_gib": 16,
+  "product": "iPhone18,1 (documented identity; live usbmux reports ProductType iPhone16,2)",
+  "os": "iOS 18.7.11 22H384",
+  "data_gib": 128,
+  "fastboot_serial": "b8b252c5",
+  "apple_usb_udid": "00008020-9C4E7B1A2D3F5E61",
+  "data_uuid": "931BD214-5A94-47D4-828F-9B782A272D55"
+ },
+ "current": "native-metal-c759a86-fix2-mesa-v115-20261217",
+ "current_changed": false,
+ "device_state_at_record": {
+  "running_image": "p0-dh iOS (kernel 1752b92e) via Apple USB; fastboot devices empty",
+  "restart_or_shutdown_performed": false,
+  "reason": "system rule forbids restart/shutdown; p0-di built+packs only, not flashed"
+ },
+ "p0_dh_verified": {
+  "flashed": [
+   "unixnu",
+   "boot_b",
+   "--set-active=b",
+   "fastboot boot"
+  ],
+  "logs": [
+   "/tmp/p0dh.logarchive",
+   "/tmp/p0dh2.logarchive"
+  ],
+  "device_clock_window": "05:44-05:47",
+  "positive": [
+   "05:44:15.289 plug-in loaded; probe layout-state hook installed; provider start rc=0",
+   "probe 05:45:44: probe layout-state handler wrapped -> probe layout-state: app 1->2",
+   "captureSession_updateRunningCondition ... bg:0 ... shouldRun:1; Idle -> Starting Running",
+   "05:45:44.409 MarbleCamera: stream start; 05:45:44.411 MarbleCamera: frames=1 dropped=0 mode=1920x1080",
+   "05:45:46.350 FigCaptureFrameCounter First frame! (BWMultiStreamCameraSourceNode Front Camera + Video Data Remote Queue Sink)",
+   "BWRemoteQueueSinkNode 'Video Data Remote Queue Sink': Received first video buffer",
+   "Starting Running -> Running (1994.6ms); probe SessionDidStartRunningNotification; startRunning returned",
+   "05:45:54.398 Remote Queue Sink Total frames 37 fps 30; 05:45:56.349 source node Total frames 41 fps 30.76"
+  ],
+  "blocker": [
+   "05:45:46.360 kernel [com.apple.sandbox.reporting:violation] System Policy: marble-probe(48) deny(1) iokit-open-user-client IOSurfaceRootUserClient",
+   "kernel IOUC IOSurfaceRootUserClient failed MACF in process pid 48, marble-probe",
+   "probe FigRemoteQueue Fig assert: \"surface\" at bail (FigRemoteQueue.c:1172)",
+   "probe capture: session frames=0 running=1 interrupted=0; FigCaptureFrameCounter Total frames 0"
+  ],
+  "nonfatal_errors": [
+   "MultipleOutputSupportEnable err=-12787",
+   "VideoOutputHandlers err=-12780 x6",
+   "MemoryPoolID err=-12787",
+   "sensorIDDictionary != NULL (BWFigVideoCaptureDevice.m:2680)",
+   "(portType && sensorIDString) (BWFigCaptureStream.m:782)",
+   "FigCaptureCameraParameters success",
+   "FigSharedMemPool hdr + FigRemoteOperation err=-12786 (from 05:45:57, after probe exit)"
+  ],
+  "camera_app_session_pid332": [
+   "05:45:28.918 FigCaptureSessionCreate [com.apple.camera]; Foregrounded bg:0 ClientStartedSession:1 shouldRun:1",
+   "05:45:29.179 captureSession_commitInflightConfiguration: no configuration to commit, we must have coalesced because new configurations came too fast",
+   "Fig assert: \"storage->bwGraph.graph\" at bail (FigCaptureSession.m:10457); Error (-12780) is fatal; DidStopRunning; pid 332 exits ~05:45:29.193"
+  ]
+ },
+ "static_analysis": {
+  "is_io_service_open_extended": "0xfffffff008500754",
+  "native_sandbox_grant": "0xfffffff0084ffbf0 (reads provider property NativeSandboxGrantProcess, comma list or '*', compares proc_selfname)",
+  "mac_iokit_check_open_service": "0xfffffff00857f5fc (call site 0xfffffff008500848)",
+  "mac_iokit_check_open": "0xfffffff00857f810 (call site 0xfffffff008501058; failure prints IOUC %s failed MACF in process %s)",
+  "byte_strings": "0xfffffff0070bb56e NativeSandboxGrantProcess; 0xfffffff0070bb1e1 IOUC %s failed MACF in process %s",
+  "surface_root_ioreg": {
+   "ioclass": "IOSurfaceRoot",
+   "bundle": "com.apple.iokit.IOSurface",
+   "IOMatchedAtBoot": true,
+   "registry_name": "IOCoreSurfaceRoot"
+  }
+ },
+ "p0_di": {
+  "status": "built and packed; NOT flashed (device on p0-dh iOS)",
+  "source_change": "package/MarbleCameraIos.cpp: add grantSurfaceRoot(): nameMatching(\"IOCoreSurfaceRoot\") + waitForMatchingService(5s) -> setProperty(\"NativeSandboxGrantProcess\", \"cameracaptured,mediaserverd,marble-probe\"); called in marble_camera_commit() after publishing services; kprintf '[cam] ios: AppleH6CamIn published, surface grant' / ', surface grant missing'",
+  "source_sha256": {
+   "package/MarbleCameraIos.cpp": "ad53906e3bc06bbe3169e1f2c88e1ac8385f49545796a398ffd4f667f1451a90"
+  },
+  "xnu_patch_changed": false,
+  "boot_args": "unchanged vs p0-dh (967 B)",
+  "camera_runtime": "camera-p0dh unchanged (plugin cdhash 52798053...)",
+  "build_dirs": {
+   "kernel": "native-metal/kernel-p0di",
+   "root": "native-metal/pack-roots/p0di-root",
+   "assets": "native-metal/p0-di/persistent/assets"
+  },
+  "artifacts_sha256": {
+   "kernel.macho": "88a98a3244c1b890026f22704a82959587ad87208dfc748afb316e086ed7f78a",
+   "kernel.native.macho": "002d11793f1525c935de1d442056c8c31735120c09e3ece851eb5a0671f61e63",
+   "KernelSeed.bin": "828ed2b1d5271867c44f78cfdb4c1edda4deed048552a81870752d4acbffa145",
+   "root_manifest.bin": "9b43b917c3275a46043787166a6cc5d8a7753b34f65cd6fb350e97f721679029",
+   "kernel-update.sparse": "bc1ca9924beb4ff739534eb25a2934b3e71205650dbfa5e60605e372c8cd10d7",
+   "marble_persistent_boot.img": "694d0dd74283feb22434c7e77c1add18d90d268256674835598318493fd4b0c3",
+   "volume.img": "4e3e12cbadc75b48687720ec8970ae345fa750c4d263ea2f34c103d84d625779",
+   "firmware.bin": "23116fabb9a5d3340688896384f121459e04dadc27dd1b650064795fbcd70651",
+   "merged.gpuaddon": "25f837de615ce06404eef56a2f8f5ea8e81320cdc3ac8233f03a4ac18cf22d26",
+   "stage/EFI/UniXNU/Payloads/DarwinBoot.efi": "1b404181387394c36f6eae75d6136ebb608d69317340d47ce8dcc2a091e10fda",
+   "stage/EFI/UniXNU/Payloads/kernel.macho.adt": "6a7d1cf2dea839d35a07441b38066857471e2908af8f73196b40fcea748e6028",
+   "stage/EFI/UniXNU/Payloads/kernel.macho.trustcache": "36e913237c9b535194d8eb7d27853f430ed9c29267d18be03abf5a2208678a5c"
+  },
+  "rtc_24b_written_back": "4d42525443414c31c76e0f66000000003891f099ffffffff",
+  "sparse_reproducibility_check": "same method on p0-dh gives root_manifest cb3fb93f... and sparse 5faba67a... matching p0-dh record"
+ },
+ "acceptance": [
+  "kernel log '[cam] ios: AppleH6CamIn published, surface grant'",
+  "no System Policy deny(1) iokit-open-user-client IOSurfaceRootUserClient, no IOUC IOSurfaceRootUserClient failed MACF, no FigRemoteQueue 'surface' assert",
+  "probe logs capture: frame 1..3 and capture: session frames=N (N>0)"
+ ],
+ "unresolved": [
+  "p0-di not flashed/verified (device on p0-dh iOS; fastboot devices empty; need physical keys to fastboot)",
+  "com.apple.camera session fails with bwGraph.graph assert (-12780) after 'no configuration to commit ... coalesced'",
+  "internal sensors: 8 SUID classes all 0; sensorspd not started; missing APPS-side FastRPC listener (no mature-repo implementation found)",
+  "real camera hardware (OV64B40/S5K3P9SP04/IMX355/GC02M1 + CCI/CSIPHY/CSID/IFE) not ported",
+  "rotation only verifiable in landscape app; screen lock blocks",
+  "thermal/jank/display leftovers: MTLBinaryArchive unsupported, pipeline library -5, WebKit prepare_submit_ibs rc=-2; screenshot 1080x2400 black (lock vs compositor undetermined)",
+  "ProductType live iPhone16,2 vs documented iPhone18,1"
+ ],
+ "records": [
+  "docs/HANDOFF-2026-12-18-p0-dg.md",
+  "docs/verification-index.md"
+ ]
+}

@@ -5,6 +5,7 @@
 #include <libkern/c++/OSArray.h>
 #include <libkern/c++/OSUnserialize.h>
 #include <mach/kmod.h>
+#include <pexpert/pexpert.h>
 
 extern "C" kmod_info_t g_kernel_kmod_info;
 extern "C" kern_return_t OSKextLoadKextWithIdentifier(const char *);
@@ -16,6 +17,10 @@ extern "C" void native_marble_buttons_start(void);
 extern "C" void native_marble_haptics_start(void);
 extern "C" void native_marble_audio_start(void);
 extern "C" void native_marble_bluetooth_start(void);
+extern "C" void native_marble_thermal_start(void);
+extern "C" void native_marble_sensors_start(void);
+extern "C" void native_marble_slpi_start(void);
+extern "C" IOService *native_hid_motion_allocate(unsigned);
 extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHomeInput.cpp");
 extern "C" void native_hid_input_observed(unsigned, int);
 extern "C" void native_hid_live_checkpoint(IOService *);
@@ -70,6 +75,14 @@ extern "C" void native_marble_hid_start(void)
     IOService *buttons = native_hid_input_allocate();
     if (!buttons || !buttons->init() || !buttons->attach(resource) || !buttons->start(resource))
         panic("MarbleHID: buttons start");
+    unsigned sensors = 0;
+    if (PE_parse_boot_argn("marble-sensors", &sensors, sizeof(sensors)) && sensors) {
+        for (unsigned kind = 0; kind < 3; ++kind) {
+            IOService *motion = native_hid_motion_allocate(kind);
+            if (!motion || !motion->init() || !motion->attach(resource) || !motion->start(resource))
+                IOLog("MarbleHID: motion device %u did not start\n", kind);
+        }
+    }
     resource->release();
     marble_hid_stage = 2;
     native_marble_touch_start();
@@ -77,5 +90,8 @@ extern "C" void native_marble_hid_start(void)
     native_marble_haptics_start();
     native_marble_audio_start();
     native_marble_bluetooth_start();
+    native_marble_thermal_start();
+    native_marble_sensors_start();
+    native_marble_slpi_start();
     IOLog("MarbleHID: Goodix digitizer started\n");
 }
