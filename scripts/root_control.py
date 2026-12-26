@@ -25,8 +25,20 @@ LOG_MAGIC = b'ROOTLOG1'
 
 
 class RootUsb:
+    def _libusb(self):
+        candidates = (
+            os.environ.get('MARBLE_LIBUSB_DYLIB'),
+            str(Path(__file__).resolve().parents[2] /
+                'tools/toolchains/homebrew/opt/libusb/lib/libusb-1.0.dylib'),
+            '/opt/homebrew/lib/libusb-1.0.dylib',
+        )
+        for candidate in candidates:
+            if candidate and Path(candidate).is_file():
+                return Path(candidate)
+        return Path('/opt/homebrew/lib/libusb-1.0.dylib')
+
     def __init__(self, device=None, timeout_ms=120000):
-        library = Path('/opt/homebrew/lib/libusb-1.0.dylib')
+        library = self._libusb()
         backend = usb.backend.libusb1.get_backend(find_library=lambda _: str(library))
         self.device = device if device is not None else usb.core.find(idVendor=0x18d1, idProduct=0xd00d, backend=backend)
         if self.device is None:

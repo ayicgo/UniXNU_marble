@@ -2,8 +2,10 @@
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import os
 import shlex
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -136,7 +138,10 @@ def compile_source(record, override=None, extra=(), late_init=False, audio_slots
             raise RuntimeError(obj.with_suffix('.log').read_text()[:1200])
         stamp.write_text(signature + '\n')
     if is_late:
-        subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-objcopy', '--remove-section=__DATA,__mod_init_func',
+        objcopy = os.environ.get('MARBLE_LLVM_BIN', '').rstrip('/')
+        objcopy = (objcopy + '/llvm-objcopy') if objcopy else (
+            shutil.which('llvm-objcopy') or '/opt/homebrew/opt/llvm/bin/llvm-objcopy')
+        subprocess.run([objcopy, '--remove-section=__DATA,__mod_init_func',
                         '--globalize-symbol=__GLOBAL__sub_I_' + source.name, obj, final_obj], check=True)
         return final_obj
     return obj

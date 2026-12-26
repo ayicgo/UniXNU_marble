@@ -559,7 +559,10 @@ int powerOff() {
     int e=0;
     if(bt.geni.state!=QBT_GENI_OFF) {
         if(bt.gated){int resumed=clockVote(nullptr,true);if(!e)e=resumed;}
-        if(bt.clocked){int shutdown=qbt_shutdown(bt.core);if(!e)e=shutdown;}
+        // hci_qca.c qca_hci_shutdown() treats the vendor pre-shutdown command as
+        // best effort and powers the WCN6855 off regardless; a timed-out reply
+        // must not fail the user's power-off request.
+        if(bt.clocked){int shutdown=qbt_shutdown(bt.core);if(shutdown)printf("[bluetooth] pre-shutdown result=%d\n",shutdown);IOSleep(10);}
     }
     if(bt.clocked && bt.geni.state!=QBT_GENI_OFF){int stopped=quiesce();if(!e)e=stopped;}
     irqMask(nullptr,true);disarmRxWake();pin(kBtEnable,kBtEnableCfg,0);IOSleep(100);

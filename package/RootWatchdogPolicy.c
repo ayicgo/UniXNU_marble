@@ -7,6 +7,8 @@
 #include <sys/sysproto.h>
 #include <sys/fcntl.h>
 #include <sys/stat.h>
+#include <sys/vnode.h>
+#include <stdarg.h>
 #include <pexpert/pexpert.h>
 
 static const char policy_head[] =
@@ -55,6 +57,93 @@ static int ensure_swap_dir(proc_t p, uint64_t scratch) {
  return err;
 }
 
+
+/* Ordered first-boot Data skeleton from the official opi5plus ensure_dirs.
+ * Runs after the writable Data mount and before launchd/mobileactivationd.
+ * Entries are created 0755 (tmp 01777) and repaired on EEXIST so a seed
+ * produced on the host does not leave wrong ownership/modes behind. */
+struct marble_data_dir { const char *path; mode_t mode; uid_t uid; gid_t gid; };
+
+/* The kernel is built with CONFIG_NO_PRINTF_STRINGS: printf() is a no-op,
+ * while vprintf() still formats into the msgbuf captured by RootStage
+ * diagnostics (ROOTLOG1), so keep these checkpoints observable. */
+static void marble_data_log(const char *fmt, ...) {
+ va_list ap;
+ va_start(ap,fmt);
+ vprintf(fmt,ap);
+ va_end(ap);
+}
+static const struct marble_data_dir marble_data_dirs[] = {
+ {"/private/var/db",0755,0,0},
+ {"/private/var/db/timezone",0755,0,0},
+ {"/private/var/db/diagnostics",0755,0,0},
+ {"/private/var/db/uuidtext",0755,0,0},
+ {"/private/var/db/com.apple.xpc.launchd",0755,0,0},
+ {"/private/var/mobile",0755,501,501},
+ {"/private/var/mobile/tmp",0755,501,501},
+ {"/private/var/mobile/Library",0755,501,501},
+ {"/private/var/vm",0755,0,0},
+ {"/private/var/tmp",01777,0,0},
+ {"/private/var/keybags",0755,0,0},
+ {"/private/var/preferences",0755,0,0},
+ {"/private/var/root",0700,0,0},
+ {"/private/var/run",0755,0,0},
+ {"/private/var/log",0755,0,0},
+ {"/private/var/protected",0755,0,0},
+ {"/private/var/containers",0755,0,0},
+ {"/private/var/containers/Shared",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobileactivationd",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobileactivationd/Library",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobileactivationd/Library/ucrt",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobileactivationd/Library/dcrt",0755,0,0},
+ {"/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobileactivationd/Library/internal",0755,0,0},
+ {"/private/var/containers/Data",0755,0,0},
+ {"/private/var/containers/Data/System",0755,0,0},
+ {"/private/var/hardware",0755,0,0},
+ {"/private/var/hardware/MobileActivation",0755,0,0},
+ {"/private/var/hardware/dcrt",0755,0,0},
+ {"/private/var/hardware/sdcrt",0755,0,0},
+ {"/private/var/hardware/factory",0755,0,0},
+ {"/private/var/mobile/Library/mad",0755,501,501},
+ {"/private/var/mobile/Library/Preferences",0755,501,501},
+};
+
+static int marble_data_set_attrs(const char *path,const struct marble_data_dir *entry) {
+ vfs_context_t ctx=vfs_context_kernel();
+ vnode_t vp=NULLVP;
+ int error=vnode_lookup(path,VNODE_LOOKUP_NOFOLLOW,&vp,ctx);
+ if(error)return error;
+ if(vnode_vtype(vp)!=VDIR){vnode_put(vp);return ENOTDIR;}
+ struct vnode_attr va;
+ VATTR_INIT(&va);
+ VATTR_SET(&va,va_uid,entry->uid);
+ VATTR_SET(&va,va_gid,entry->gid);
+ VATTR_SET(&va,va_mode,entry->mode);
+ error=vnode_setattr(vp,&va,ctx);
+ vnode_put(vp);
+ return error;
+}
+
+static void ensure_marble_data_skeleton(proc_t p,uint64_t scratch) {
+ unsigned failed=0;
+ const unsigned count=(unsigned)(sizeof(marble_data_dirs)/sizeof(marble_data_dirs[0]));
+ for(unsigned i=0;i<count;i++) {
+  const struct marble_data_dir *entry=&marble_data_dirs[i];
+  int32_t result=0;
+  struct mkdir_args md={.path=scratch,.mode=entry->mode};
+  int error=copyout(entry->path,scratch,strlen(entry->path)+1);
+  if(!error)error=mkdir(p,&md,&result);
+  if(error==EEXIST)error=0;
+  if(!error)error=marble_data_set_attrs(entry->path,entry);
+  if(error) {
+   failed++;
+   marble_data_log("MarbleDataSkeleton: %s failed %d\n",entry->path,error);
+  }
+ }
+ marble_data_log("MarbleDataSkeleton: dirs=%u failed=%u\n",count,failed);
+}
+
 static int append_job(const char **cursor) {
  const char *start=*cursor,*end=start;
  while(*end && *end!=',')end++;
@@ -79,6 +168,7 @@ int sheng_boot_watchdog_policy(void *process, uint64_t scratch) {
  uint64_t thaw=&memorystatus_thaw_count_since_boot?memorystatus_thaw_count_since_boot:0;
  printf("marble-freezer: vm_dir=%d vm_comp=%u freeze=%d swap=%d frozen=%u thaw=%llu\n",
         vm_err,comp_mode,frz_en,sw_files,frozen,(unsigned long long)thaw);
+ ensure_marble_data_skeleton(p,scratch);
  PE_parse_boot_argn("sheng-disable-watchdogd",&enabled,sizeof(enabled));
  if(!PE_parse_boot_argn("sheng-disable-jobs",jobs,sizeof(jobs)))jobs[0]=0;
  jobs[sizeof(jobs)-1]=0;

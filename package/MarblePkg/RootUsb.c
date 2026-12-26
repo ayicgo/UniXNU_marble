@@ -666,6 +666,24 @@ STATIC EFI_STATUS UsbServiceEnter(VOID)
     for (UINTN Offset=0;Offset<sizeof(mServiceContext);Offset+=64)
       __asm__ volatile("dc cvac, %0" :: "r"((UINTN)mServiceContext+Offset) : "memory");
     __asm__ volatile("dsb sy" ::: "memory");
+    // Secondary CPU starts with MMU and caches off; UEFI loaded image code may
+    // still be dirty in the boot CPU cache, so clean the image to PoC first.
+    UINTN Probe=(UINTN)&MarbleRootUsbCore, ImageBase=0;
+    UINT32 ImageSize=0;
+    for (UINTN Page=Probe & ~0xFFFULL;;Page-=0x1000) {
+      if (*(UINT16 *)Page==0x5a4d) {
+        UINT32 Off=*(UINT32 *)(Page+0x3c);
+        if (Off<0x1000 && *(UINT32 *)(Page+Off)==0x00004550) {
+          UINT32 Size=*(UINT32 *)(Page+Off+80);
+          if (Size>0x1000 && Size<0x1000000) { ImageBase=Page; ImageSize=Size; break; }
+        }
+      }
+      if (Page<0x10000 || Page<(Probe & ~0xFFFULL)-0x80000) break;
+    }
+    if (!ImageBase) { ImageBase=(Probe-0x10000)&~0xFFFULL; ImageSize=0x80000; }
+    for (UINTN Line=ImageBase;Line<ImageBase+ImageSize;Line+=64)
+      __asm__ volatile("dc cvac, %0" :: "r"(Line) : "memory");
+    __asm__ volatile("dsb sy\n\tisb" ::: "memory");
     UINT64 Result=MarbleWatchdogCall(0xc4000003,MARBLE_USB_AFFINITY,(UINTN)&MarbleRootUsbCore,NULL);
     if (Result) {
       mServiceStarted=FALSE;

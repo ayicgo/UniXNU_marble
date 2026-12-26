@@ -40,10 +40,11 @@ def board_sources():
             source = PKG/old.name
             yield record, source
             continue
+        if 'QcaBluetooth' in old.parts:
+            tail = old.parts[old.parts.index('QcaBluetooth') + 1:]
+            source = SRC.joinpath('QcaBluetooth', *tail)
         if old.stem == 'MarbleCpuPowerProfile':
             source = PKG/'MarbleCpuSleep.c'
-        if old.stem.startswith(('MarbleBluetooth', 'qbt_', 'btqca')):
-            continue
         if old.stem == 'MarbleUiPolicy27':
             source = PKG/'runtime/MarbleUiPolicy27.c'
         elif group.endswith(('-runtime', '-display', '-ioav')) or old.stem in ('MarbleSurfaceClock', 'MarbleSystemOS', 'MarbleUiPolicy'):
