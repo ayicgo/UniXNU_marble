@@ -163,7 +163,7 @@ static bool vgCloseOrdinary() {
         ++marble_audio_stats[49];
     }
     uint8_t packet[128];
-    const unsigned graphs[]={kViGraph,AR_SG_PLAY,AR_SG_SPEAKER};
+    const unsigned graphs[]={AR_SG_PLAY,AR_SG_SPEAKER};
     for (const unsigned g:graphs) {
         const auto n=ar_graph_command(packet,sizeof packet,0x3001,++token,AR_OP_GRAPH_CLOSE,g);
         if (!command(packet,n,AR_OP_GRAPH_CLOSE)) return false;

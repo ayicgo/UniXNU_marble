@@ -82,10 +82,6 @@ extern "C" {
 #include "audio/ShengGpr.h"
 #include "audio/ShengAudioReach.h"
 volatile uint32_t marble_audio_stats[64];
-volatile uint32_t marble_aw_rx[12];
-volatile uint32_t marble_aw_vi[16];
-volatile uint32_t marble_aw_sense[2][8];
-extern volatile uint32_t marble_speaker_ioa2[20];
 volatile uint32_t marble_audio_amp_registers[2][128];
 volatile uint32_t marble_audio_messages[16][16];
 volatile uint32_t marble_audio_gpio[256];
@@ -119,9 +115,6 @@ unsigned dmaSlot;
 bool dmaExtended;
 constexpr unsigned kAudioIova = 0x30000000u, kAudioDmaBytes = 2u << 20;
 #include "audio/MarbleAmplifierProfile.inc"
-#include "MarbleSpeakerInputs.inc"
-#include "MarbleFeedbackInputs.inc"
-constexpr unsigned kViGraph = 0xb00000d5, kViTx = 0x42d4;
 GeniI2c bus;
 MarbleAdspChannel *channel;
 IOLock *lock;
@@ -133,11 +126,9 @@ constexpr unsigned kPeriodFrames = 960, kPeriodBytes = kPeriodFrames * 8, kSlots
 constexpr unsigned kRingFrames = 131072;
 int32_t *speakerRing;
 uint64_t ringRead, ringWritten;
-int32_t previousLeft, previousRight;
-unsigned previousGain;
-bool wanted, playing, graphsReady, handsetBusy;
+bool endpointOpened, wanted, playing, graphsReady, handsetBusy;
 bool channelInterrupted;
-bool fadeInPending, releasePending;
+bool fadeInPending, fadeOutPending;
 int32_t lastLeft, lastRight;
 uint64_t warmStopDeadline;
 unsigned warmStopMs = 15000;
@@ -146,13 +137,13 @@ uint32_t requestGeneration, playbackGeneration, healthRestartCount;
 unsigned audioProbeEnabled;
 uint32_t memoryHandle, inFlight, nextSlot, loudHistory;
 bool slotInFlight[kSlots];
-
+int speakerMajor = -1;
+void *speakerNode;
 void stopOutput();
 void fail(unsigned, int);
 bool reinitI2cAndAmps();
-bool command(const uint8_t *packet, unsigned bytes, uint32_t opcode, unsigned timeoutMs=2000) {
-    const uint32_t expected = opcode == marble_voice::kGet ? marble_voice::kGetDone
-                            : opcode == AR_OP_MEM_MAP ? AR_OP_MEM_MAP_DONE
+bool command(const uint8_t *packet, unsigned bytes, uint32_t opcode) {
+    const uint32_t expected = opcode == AR_OP_MEM_MAP ? AR_OP_MEM_MAP_DONE
                             : opcode == AR_OP_PRM_REQUEST ? AR_OP_PRM_REQUEST_DONE
                             : opcode == AR_OP_PRM_RELEASE ? AR_OP_PRM_RELEASE_DONE
                             : GPR_OP_BASIC_RESULT;
@@ -160,7 +151,7 @@ bool command(const uint8_t *packet, unsigned bytes, uint32_t opcode, unsigned ti
     if (!bytes || gpr_command_init(&pending, packet, bytes, expected) != GprOk ||
         pending.opcode != opcode || marble_adsp_send(channel, packet, bytes)) return false;
     ++marble_audio_stats[30];
-    uint64_t deadline; clock_interval_to_deadline(timeoutMs, kMillisecondScale, &deadline);
+    uint64_t deadline; clock_interval_to_deadline(2000, kMillisecondScale, &deadline);
     IOLockLock(lock);
     for (;;) {
         if (stopping || !up) { IOLockUnlock(lock); return false; }
@@ -184,20 +175,6 @@ bool command(const uint8_t *packet, unsigned bytes, uint32_t opcode, unsigned ti
                 continue;
             }
             const int match = decoded ? gpr_command_matches(&pending, &reply) : GprUnmatched;
-            if (match == GprMatchedResponse && opcode == marble_voice::kGet) {
-                const auto *d = reply.payload;
-                using marble_voice::word;
-                if (reply.payload_bytes < 24 || word(d) || word(d+4) != word(packet+40) ||
-                    word(d+8) != word(packet+44) || word(d+12) < 4 || word(d+16)) return false;
-                if (word(d+8) == 0x10013d2a) {
-                    if (reply.payload_bytes < 52 || word(d+12) != 32) return false;
-                    const unsigned ch = marble_aw_vi[11];
-                    if (ch > 1) return false;
-                    for (unsigned i=0; i<8; ++i) marble_aw_sense[ch][i] = word(d+20+4*i);
-                } else if (word(d+4) == kViTx) marble_aw_vi[5] = word(d+20);
-                else marble_aw_rx[5] = word(d+20);
-                return true;
-            }
             if (match == GprUnmatched || parsed == ArBad) {
                 IOLockLock(lock);
                 continue;
@@ -222,97 +199,6 @@ bool command(const uint8_t *packet, unsigned bytes, uint32_t opcode, unsigned ti
         }
     }
 }
-// Use the mapped PCM area only before PREPARE. APM consumes the entire
-// Forte block out of band; the GLINK transport is limited to 512 bytes.
-static bool openFeedback() {
-    // RX already exists. The stock TX graph opens its own control link
-    // (intent 0x08001231) to RX. Both blobs are consumed before PCM starts.
-    uint8_t packet[96];
-    auto send = [&](unsigned op, const uint8_t *data, unsigned size, unsigned index) {
-        auto *dma = reinterpret_cast<uint8_t *>(marble_audio_dma_virtual);
-        __builtin_memcpy(dma, data, size);
-        __asm__ volatile("dsb sy" ::: "memory");
-        unsigned n = marble_voice::oob(packet,sizeof packet,++token,op,
-            uint64_t(kAudioIova) | (1ULL<<32),memoryHandle,{0,size});
-        bool ok = command(packet,n,op);
-        marble_aw_vi[index] = ok ? 0 : (marble_audio_stats[32] | 0x80000000);
-        for (unsigned at=0; at+16<=size;) {
-            const auto error = marble_voice::word(dma+at+12);
-            if (error) {
-                marble_aw_vi[2] = marble_voice::word(data+at+4);
-                marble_aw_vi[3] = error;
-                return false;
-            }
-            at += 16 + ((marble_voice::word(data+at+8)+7)&~7u);
-        }
-        return ok;
-    };
-    static_assert(sizeof(kViOpen)<=65536 && sizeof(kViConfig)<=65536,"VI DMA overflow");
-    marble_aw_vi[4] = 0;
-    if (!send(AR_OP_GRAPH_OPEN,kViOpen,sizeof kViOpen,0)) return false;
-    marble_aw_vi[4] = 1;
-    if (!send(AR_OP_SET_CFG,kViConfig,sizeof kViConfig,1)) return false;
-    marble_aw_vi[4] = 2;
-    return true;
-}
-static bool configureAwRx() {
-    uint8_t packet[128];
-    uint32_t *payload = reinterpret_cast<uint32_t *>(marble_audio_dma_virtual);
-    constexpr uint32_t bytes = sizeof(kAwSpeakerData) + 16;
-    static_assert(bytes <= 65536 && !(bytes & 7), "speaker calibration must fit mapped DMA");
-    payload[0] = AR_IID_AW_RX;
-    payload[1] = 0x10013d25;
-    payload[2] = sizeof(kAwSpeakerData);
-    payload[3] = 0;
-    __builtin_memcpy(payload+4, kAwSpeakerData, sizeof(kAwSpeakerData));
-    __asm__ volatile("dsb sy" ::: "memory");
-    unsigned n = marble_voice::oob(packet, sizeof packet, ++token, AR_OP_SET_CFG,
-        uint64_t(kAudioIova) | (1ULL << 32), memoryHandle, {0,bytes});
-    marble_aw_rx[0] = 2;
-    bool ok = command(packet, n, AR_OP_SET_CFG);
-    marble_aw_rx[2] = marble_audio_stats[32];
-    marble_aw_rx[3] = payload[3];
-    if (!ok || payload[3]) return false;
-    marble_aw_rx[0] = 3;
-    uint32_t toggle[] = {0,0,0,24, AR_IID_AW_RX,0x10013d11,4,0,1,0};
-    n = marble_voice::encode(packet,sizeof packet,AR_APM_IID,++token,AR_OP_SET_CFG,toggle,sizeof toggle);
-    ok = command(packet,n,AR_OP_SET_CFG);
-    marble_aw_rx[4] = marble_audio_stats[32];
-    if (!ok) return false;
-    marble_aw_rx[0] = 4;
-    return true;
-}
-static void checkAwRx() {
-    uint8_t packet[128];
-    uint32_t toggle[] = {0,0,0,24, AR_IID_AW_RX,0x10013d11,4,0,0,0};
-    unsigned n;
-    marble_aw_rx[5] = ~0u;
-    n = marble_voice::encode(packet,sizeof packet,AR_APM_IID,++token,marble_voice::kGet,toggle,sizeof toggle);
-    marble_aw_rx[6] = command(packet,n,marble_voice::kGet);
-    ++marble_aw_rx[7];
-    toggle[4] = kViTx;
-    toggle[5] = 0x10013d13;
-    marble_aw_vi[5] = ~0u;
-    n = marble_voice::encode(packet,sizeof packet,AR_APM_IID,++token,marble_voice::kGet,toggle,sizeof toggle);
-    marble_aw_vi[6] = command(packet,n,marble_voice::kGet);
-}
-// AW_MSG_ID_SPK_STATUS: read both channels while the RX algorithm has
-// active samples. Bound readout to two snapshots, with no polling loop.
-static void readSpeakerSense() {
-    uint8_t packet[128];
-    const unsigned slot = marble_aw_vi[12];
-    if (slot>=2 || marble_aw_vi[14] || marble_aw_vi[15]) return;
-    marble_aw_vi[11] = slot;
-    uint32_t message[] = {0,0,0,40, AR_IID_AW_RX,0x10013d2a,24,0,1,7,1,0,0,0};
-    unsigned n = marble_voice::encode(packet,sizeof packet,AR_APM_IID,++token,
-                                      AR_OP_SET_CFG,message,sizeof message);
-    if (!command(packet,n,AR_OP_SET_CFG,5)) { ++marble_aw_vi[14]; return; }
-    const uint32_t query[16] = {0,0,0,48, AR_IID_AW_RX,0x10013d2a,32,0};
-    n = marble_voice::encode(packet,sizeof packet,AR_APM_IID,++token,
-                             marble_voice::kGet,query,sizeof query);
-    if (!command(packet,n,marble_voice::kGet,5)) { ++marble_aw_vi[15]; return; }
-    ++marble_aw_vi[12];
-}
 void openGraphs() {
     uint8_t packet[512]; unsigned bytes;
     marble_audio_stats[0] = 5;
@@ -323,9 +209,7 @@ void openGraphs() {
     bytes = ar_config_marble_tdm_device(packet, sizeof(packet), 0x3001, ++token, &format);
     if (!command(packet, bytes, AR_OP_SET_CFG)) { fail(6, int(marble_audio_stats[32])); return; }
     marble_audio_stats[0] = 7;
-    marble_aw_rx[0] = 1;
-    bytes = ar_open_aw_playback_stream(packet, sizeof(packet), 0x3001, ++token);
-    marble_aw_rx[1] = bytes;
+    bytes = ar_open_playback_stream(packet, sizeof(packet), 0x3001, ++token);
     if (!command(packet, bytes, AR_OP_GRAPH_OPEN)) { fail(7, int(marble_audio_stats[32])); return; }
     marble_audio_stats[0] = 8;
     bytes = ar_config_playback_stream(packet, sizeof(packet), 0x3001, ++token, &format);
@@ -337,8 +221,6 @@ void openGraphs() {
     if (marble_audio_stats[40] == 8) {
         bytes = ar_map(packet, sizeof(packet), 0x3001, ++token, uint64_t(kAudioIova) | (1ULL << 32), 65536);
         if (!command(packet, bytes, AR_OP_MEM_MAP)) { fail(10, int(marble_audio_stats[32])); return; }
-        if (!openFeedback()) { fail(18, int(marble_audio_stats[32])); return; }
-        if (!configureAwRx()) { fail(17, int(marble_audio_stats[32])); return; }
         graphsReady = true;
         marble_audio_stats[0] = 11;
     }
@@ -455,25 +337,6 @@ static void testReceiver() {
     }
 }
 #endif
-// PID 2032 SYSCTRL2: each 6 dB step occupies 64 codes. Keep the
-// Music profile's fine attenuation and control bits at the audible end.
-static bool fadeSpeakers(bool upRamp) {
-    uint16_t target[2] = {};
-    for (unsigned amp = 0; amp < 2; ++amp) {
-        if (readAmp(0x34 + amp, 5, target[amp])) return false;
-        target[amp] &= ~0x10u;
-    }
-    for (unsigned i = 0; i <= 15; ++i) {
-        const unsigned step = upRamp ? 15 - i : i;
-        for (unsigned amp = 0; amp < 2; ++amp) {
-            const uint16_t word = step == 15 ? uint16_t(0xf000 | (target[amp] & 0x2f))
-                                             : uint16_t(target[amp] + (step << 12));
-            if (writeAmp(0x34 + amp, 5, word)) return false;
-        }
-        if (i < 15) marbleMicrosecondDelay(upRamp ? 100 : 500);
-    }
-    return true;
-}
 bool startAmps(unsigned channels=2,bool keepMuted=false) {
     if (channels!=1 && channels!=2) return false;
     for (unsigned amp = 0; amp < channels; ++amp) {
@@ -503,11 +366,7 @@ bool startAmps(unsigned channels=2,bool keepMuted=false) {
             muteAmps(); return false;
         }
         marble_audio_stats[46 + amp] = status;
-    }
-    if (!keepMuted && !(channels == 2 ? fadeSpeakers(true) : updateAmp(0, 5, 0x10, 0))) {
-        muteAmps(); return false;
-    }
-    for (unsigned amp = 0; amp < channels; ++amp) {
+        if (!keepMuted && !updateAmp(amp, 5, 0x10, 0)) { muteAmps(); return false; }
         for (unsigned reg = 1; reg < 16; ++reg) {
             uint16_t value = 0;
             if (!readAmp(0x34 + amp, uint8_t(reg), value)) marble_audio_amp_registers[amp][reg] = value;
@@ -557,31 +416,12 @@ void probeSample() {
 }
 bool graphControl(uint32_t opcode) {
     uint8_t packet[512];
-    const unsigned order[] = {AR_SG_SPEAKER,kViGraph,AR_SG_PLAY};
-    const bool stop = opcode == AR_OP_GRAPH_STOP;
-    bool success = true;
-    for (unsigned i=0; i<3; ++i) {
-        const unsigned id = order[stop ? 2-i : i];
-        unsigned bytes = ar_graph_command(packet,sizeof(packet),0x3001,++token,opcode,id);
-        bool ok = command(packet,bytes,opcode);
-        if (id==kViGraph) {
-            marble_aw_vi[7] = opcode;
-            marble_aw_vi[8] = marble_audio_stats[32];
-            if (ok && opcode==AR_OP_GRAPH_START) ++marble_aw_vi[9];
-            if (ok && stop) ++marble_aw_vi[10];
-        }
-        if (!ok) {
-            success = false;
-            if (!stop) {
-                while (i) {
-                    bytes = ar_graph_command(packet,sizeof(packet),0x3001,++token,AR_OP_GRAPH_STOP,order[--i]);
-                    command(packet,bytes,AR_OP_GRAPH_STOP);
-                }
-                break;
-            }
-        }
-    }
-    return success;
+    const unsigned first = opcode == AR_OP_GRAPH_STOP ? AR_SG_PLAY : AR_SG_SPEAKER;
+    const unsigned second = first == AR_SG_PLAY ? AR_SG_SPEAKER : AR_SG_PLAY;
+    unsigned bytes = ar_graph_command(packet, sizeof(packet), 0x3001, ++token, opcode, first);
+    bool success = command(packet, bytes, opcode);
+    bytes = ar_graph_command(packet, sizeof(packet), 0x3001, ++token, opcode, second);
+    return command(packet, bytes, opcode) && success;
 }
 bool reinitI2cAndAmps() {
     gcc.write(0x62010, gcc.read(0x62010) | (1u << 4) | (1u << 2) | (1u << 1));
@@ -643,7 +483,6 @@ void startOutput() {
     }
     // Wait briefly so zeroed TDM clocks/samples reach AW88263 before power-up.
     IOSleep(16);
-    checkAwRx();
     if (!startAmps()) {
         if (!reinitI2cAndAmps() || !configureAmps() || !startAmps()) {
             fail(15, int(marble_audio_stats[46])); graphControl(AR_OP_GRAPH_STOP); releaseClock(); return;
@@ -651,6 +490,7 @@ void startOutput() {
     }
     playing = true;
     fadeInPending = true;
+    fadeOutPending = false;
     warmStopDeadline = 0;
     snapshotSmmu();
     marble_audio_stats[0] = 16;
@@ -659,7 +499,6 @@ void startOutput() {
 }
 void stopOutput() {
     if (!playing) return;
-    if (!fadeSpeakers(false)) ++marble_aw_rx[11];
     muteAmps();
     graphControl(AR_OP_GRAPH_STOP);
     uint64_t drainDeadline;
@@ -686,6 +525,7 @@ void stopOutput() {
     snapshotSmmu();
     playing = false;
     fadeInPending = false;
+    fadeOutPending = false;
     warmStopDeadline = 0;
     lastLeft = lastRight = 0;
     inFlight = 0;
@@ -697,70 +537,53 @@ void stopOutput() {
     IOLog("MarbleAudio: output stopped %u wanted=%d up=%d\n", marble_audio_stats[49], wanted, up);
 }
 void submitPeriods() {
-    constexpr unsigned kRampFrames = kPeriodFrames;
-    // Cubic smoothstep in Q16, with zero slope at both boundaries.
-    auto ramp = [](unsigned i) -> int64_t {
-        const int64_t x = (int64_t(i) << 16) / (kPeriodFrames-1);
-        return (x*x*(3*65536-2*x) + (1LL<<31)) >> 32;
-    };
+    constexpr unsigned kRampFrames = 960; // 10 ms at 96 kHz
     while (playing && inFlight < 4) {
         unsigned slot = nextSlot++ % kSlots;
         if (slotInFlight[slot]) break;
         auto *destination = reinterpret_cast<int32_t *>(marble_audio_dma_virtual + slot * kPeriodBytes);
         IOLockLock(lock);
-        // Consume a complete period or leave it queued. Never splice
-        // zeros into the middle of a waveform on a late producer callback.
-        const bool requested = wanted && requestGeneration == playbackGeneration;
-        const uint64_t queued = ringWritten-ringRead;
-        const bool ready = queued >= (fadeInPending ? 2u : 1u)*kPeriodFrames;
+        const bool active = wanted && requestGeneration == playbackGeneration;
         int32_t peak = 0;
-        if (!requested || !ready) {
-            if (requested && !fadeInPending) ++marble_audio_stats[52];
-            if (releasePending && queued >= kPeriodFrames) {
-                for (unsigned frame=0; frame<kPeriodFrames; ++frame) {
-                    const unsigned index=unsigned(ringRead++ % kRingFrames)*2;
-                    const int64_t scale=ramp(kRampFrames-1-frame);
-                    destination[frame*2]=int32_t(speakerRing[index]*scale/65536);
-                    destination[frame*2+1]=int32_t(speakerRing[index+1]*scale/65536);
+        if (!active) {
+            if (fadeOutPending && (lastLeft || lastRight)) {
+                for (unsigned frame = 0; frame < kPeriodFrames; ++frame) {
+                    if (frame < kRampFrames) {
+                        const int64_t scale = int64_t(kRampFrames - frame);
+                        destination[frame * 2] = int32_t((int64_t(lastLeft) * scale) / kRampFrames);
+                        destination[frame * 2 + 1] = int32_t((int64_t(lastRight) * scale) / kRampFrames);
+                    } else {
+                        destination[frame * 2] = 0;
+                        destination[frame * 2 + 1] = 0;
+                    }
                 }
-                ++marble_aw_rx[8];
-                ringRead=ringWritten=0;
-            } else if (lastLeft || lastRight) {
-                // No further samples are available. Limit the held-sample
-                // fallback to 1 ms to avoid a long DC pulse.
-                bzero(destination,kPeriodBytes);
-                for (unsigned frame=0; frame<96; ++frame) {
-                    const int64_t scale=ramp((95-frame)*(kRampFrames-1)/95);
-                    destination[frame*2]=int32_t(lastLeft*scale/65536);
-                    destination[frame*2+1]=int32_t(lastRight*scale/65536);
-                }
-                ++marble_aw_rx[9];
-            } else bzero(destination,kPeriodBytes);
-            releasePending=false;
-            lastLeft=lastRight=0;
-            fadeInPending=true;
-        } else {
-            for (unsigned frame=0; frame<kPeriodFrames; ++frame) {
-                const unsigned index=unsigned(ringRead++ % kRingFrames)*2;
-                int32_t left=speakerRing[index], right=speakerRing[index+1];
-                if (fadeInPending) {
-                    const int64_t scale=ramp(frame);
-                    left=int32_t((int64_t(left)*scale+int64_t(lastLeft)*(65536-scale))/65536);
-                    right=int32_t((int64_t(right)*scale+int64_t(lastRight)*(65536-scale))/65536);
-                }
-                destination[frame*2]=left;
-                destination[frame*2+1]=right;
-                if (left>peak) peak=left;
-                if (left < -peak) peak=-left;
-                if (right>peak) peak=right;
-                if (right < -peak) peak=-right;
+            } else {
+                bzero(destination, kPeriodBytes);
             }
-            lastLeft=destination[kPeriodFrames*2-2];
-            lastRight=destination[kPeriodFrames*2-1];
-            fadeInPending=false;
+            lastLeft = lastRight = 0;
+            fadeOutPending = false;
+        } else {
+            const bool doFadeIn = fadeInPending && ringRead < ringWritten;
+            for (unsigned frame = 0; frame < kPeriodFrames; ++frame) {
+                bool available = ringRead < ringWritten;
+                unsigned index = unsigned(ringRead % kRingFrames) * 2;
+                int32_t left = available ? speakerRing[index] : 0;
+                int32_t right = available ? speakerRing[index + 1] : 0;
+                if (doFadeIn && frame < kRampFrames) {
+                    left = int32_t((int64_t(left) * frame) / kRampFrames);
+                    right = int32_t((int64_t(right) * frame) / kRampFrames);
+                }
+                destination[frame * 2] = left;
+                destination[frame * 2 + 1] = right;
+                lastLeft = left;
+                lastRight = right;
+                if (available) ++ringRead;
+                else ++marble_audio_stats[52];
+                if (left > peak) peak = left;
+            }
+            if (doFadeIn) fadeInPending = false;
         }
         IOLockUnlock(lock);
-        if (unsigned(peak)>marble_aw_rx[10]) marble_aw_rx[10]=unsigned(peak);
         loudHistory = loudHistory << 1 | (peak > (1 << 24));
         __asm__ volatile("dsb sy" ::: "memory");
         uint8_t packet[512];
@@ -775,6 +598,65 @@ void submitPeriods() {
 #include "audio/MarbleVoiceMedia.inc"
 #include "audio/MarbleAudioInput.inc"
 #endif
+int speakerOpen(dev_t, int, int, struct proc *) {
+    IOLockLock(lock);
+    int error = (!handsetBusy && !graphsReady) ? ENXIO : endpointOpened ? EBUSY : 0;
+    if (!error) { endpointOpened = true; ++marble_audio_stats[53]; }
+    IOLockUnlock(lock);
+    return error;
+}
+int speakerClose(dev_t, int, int, struct proc *) {
+    IOLockLock(lock); endpointOpened = false; wanted = false;
+    ++requestGeneration;
+    ringRead = ringWritten = 0; IOLockWakeup(lock, &count, false); IOLockUnlock(lock);
+    return 0;
+}
+int speakerWrite(dev_t, struct uio *uio, int) {
+    const auto size = uio_resid(uio);
+    if (size < 32 || size > int(32 + MARBLE_SPEAKER_MAX_FRAMES * 8)) return EINVAL;
+    auto *buffer = static_cast<uint8_t *>(IOMalloc(size_t(size)));
+    if (!buffer) return ENOMEM;
+    int error = uiomove(reinterpret_cast<char *>(buffer), int(size), uio);
+    const auto *packet = reinterpret_cast<MarbleHapticsPacket *>(buffer);
+    if (!error && (packet->magic != MARBLE_SPEAKER_MAGIC || packet->version != 1 || packet->reserved ||
+        packet->rate != MARBLE_SPEAKER_RATE || packet->frames > MARBLE_SPEAKER_MAX_FRAMES ||
+        size != int(32 + packet->frames * 8) || packet->flags > 2 || (packet->flags && packet->frames))) error = EINVAL;
+    if (!error) {
+        IOLockLock(lock);
+        if (!endpointOpened || (!handsetBusy && !graphsReady) || stopping) error = ENXIO;
+        else if (packet->flags) {
+            wanted = packet->flags == MARBLE_HAPTICS_START;
+            ++requestGeneration;
+            ringRead = ringWritten = 0;
+        }
+#if MARBLE_VOICE_INPUTS && MARBLE_VOICE_ALTERNATES
+        // VirtualAudio keeps the companion mix running for the Codec
+        // recording route. Do not queue that mix for delayed playback.
+        else if (input::busy) { ringRead=ringWritten=0; }
+#endif
+        else if (handsetBusy || ringWritten - ringRead + packet->frames > kRingFrames) error = EWOULDBLOCK;
+        else {
+            const auto *samples = reinterpret_cast<const int32_t *>(packet + 1);
+            for (unsigned frame = 0; frame < packet->frames; ++frame) {
+                unsigned index = unsigned(ringWritten++ % kRingFrames) * 2;
+                speakerRing[index] = samples[frame * 2];
+                speakerRing[index + 1] = samples[frame * 2 + 1];
+            }
+            ++marble_audio_stats[54]; marble_audio_stats[55] += packet->frames;
+        }
+        IOLockWakeup(lock, &count, false); IOLockUnlock(lock);
+    }
+    if (error) marble_audio_stats[56] = uint32_t(error);
+    IOFree(buffer, size_t(size));
+    return error;
+}
+struct cdevsw speakerSwitch = {
+    .d_open = speakerOpen, .d_close = speakerClose, .d_read = eno_rdwrt,
+    .d_write = speakerWrite, .d_ioctl = eno_ioctl, .d_stop = eno_stop,
+    .d_reset = eno_reset, .d_ttys = nullptr, .d_select = eno_select,
+    .d_mmap = eno_mmap, .d_strategy = eno_strat,
+    .d_reserved_1 = eno_getc, .d_reserved_2 = eno_putc, .d_type = 0
+};
 void state(void *, int value) {
     IOLog("MarbleAudio: DSP channel %s\n", value ? "up" : "down");
     IOLockLock(lock); up = value != 0; marble_audio_stats[20] = up;
@@ -858,12 +740,6 @@ void worker(void *, wait_result_t) {
                 ++marble_audio_stats[51];
                 marble_audio_stats[57] = answer.status;
                 if (audioProbeEnabled && playing && !(marble_audio_stats[51] % 5)) probeSample();
-                if (playing && inFlight >= 3 && marble_aw_vi[5]==1 &&
-                    (loudHistory & 0xffff)==0xffff && marble_aw_vi[12]<2 &&
-                    marble_audio_stats[51] >= marble_aw_vi[13]) {
-                    marble_aw_vi[13] = marble_audio_stats[51] + 100;
-                    readSpeakerSense();
-                }
                 if (playing && !(marble_audio_stats[51] % 20)) {
                     if (audioProbeEnabled) snapshotSmmu();
                     auto checkAmps = [&]() {
@@ -922,11 +798,14 @@ void worker(void *, wait_result_t) {
             if (graphsReady) {
 #if MARBLE_VOICE_INPUTS && MARBLE_VOICE_ALTERNATES
                 vgEnableMedia();
+                input::publish();
+#endif
                 speakerRing = reinterpret_cast<int32_t *>(marble_audio_dma_virtual + 65536);
                 bzero(speakerRing, kRingFrames * 8);
-                input::publish();
-                marble_audio_stats[58] = marble_speaker_ioa2[0]==6;
-#endif
+                speakerMajor = cdevsw_add(-1, &speakerSwitch);
+                if (speakerMajor >= 0) speakerNode = devfs_make_node(makedev(speakerMajor, 0), DEVFS_CHAR,
+                    0, 0, 0666, "marble-speaker");
+                marble_audio_stats[58] = speakerNode != nullptr;
             }
             IOLockLock(lock);
         }
@@ -960,6 +839,7 @@ void worker(void *, wait_result_t) {
         if (graphsReady && up) {
             if (wanted) {
                 warmStopDeadline = 0;
+                fadeOutPending = false;
                 if (playing) {
                     // Warm resume / generation change: keep ADSP graph and AW88263 amps running.
                     if (requestGeneration != playbackGeneration) {
@@ -990,6 +870,7 @@ void worker(void *, wait_result_t) {
                     } else {
                         // Keep AW88263 amps and DSP graph warm across consecutive chimes.
                         clock_interval_to_deadline(warmStopMs, kMillisecondScale, &warmStopDeadline);
+                        fadeOutPending = true;
                     }
                 } else if (nowTick >= warmStopDeadline) {
                     IOLockUnlock(lock);
@@ -1035,60 +916,6 @@ void worker(void *, wait_result_t) {
 }
 }
 #if MARBLE_VOICE_INPUTS && MARBLE_VOICE_ALTERNATES
-// Consume the native IOAudio2 stereo ring at 48 kHz. The board TDM
-// graph takes 96 kHz signed 32-bit samples, two slots per input frame.
-extern "C" void marble_speaker_feed(const int16_t *src,unsigned start,unsigned mask,unsigned frames,unsigned gain) {
-    if (!lock) return;
-    IOLockLock(lock);
-    if (!src || !up || stopping || !graphsReady || handsetBusy || input::busy || !speakerRing) {
-        if (wanted) {
-            // Retain one real period for the stop envelope. Never drain
-            // unbounded stale audio after a route change.
-            releasePending = playing && !fadeInPending && ringWritten-ringRead >= kPeriodFrames;
-            wanted=false;
-            ++requestGeneration;
-            if (!releasePending) ringRead=ringWritten=0;
-        }
-    } else {
-        if (!wanted) {
-            wanted=true;
-            releasePending=false;
-            ++requestGeneration;
-            ringRead=ringWritten=0;
-            ++marble_audio_stats[53];
-        }
-        // Bound queued latency after DSP stalls.
-        if (ringWritten-ringRead>12*kPeriodFrames) {
-            ringRead=ringWritten-4*kPeriodFrames;
-            ++requestGeneration;
-            ++marble_speaker_ioa2[14];
-        }
-        if (!ringWritten) {
-            previousLeft=previousRight=0;
-            previousGain=gain;
-        }
-        // Interpolate 48 -> 96 kHz across period boundaries and slew
-        // volume changes over the current period, including mute.
-        for (unsigned i=0;i<frames;++i) {
-            const auto *pair=src+2*((start+i)&mask);
-            const unsigned g = gain == previousGain ? gain :
-                (previousGain * (frames-i-1) + gain * (i+1)) / frames;
-            const int32_t l=int32_t(pair[0])*int32_t(g*2);
-            const int32_t r=int32_t(pair[1])*int32_t(g*2);
-            const unsigned dst=unsigned(ringWritten%kRingFrames)*2;
-            speakerRing[dst]=int32_t((int64_t(previousLeft)+l)/2);
-            speakerRing[dst+1]=int32_t((int64_t(previousRight)+r)/2);
-            speakerRing[dst+2]=previousLeft=l;
-            speakerRing[dst+3]=previousRight=r;
-            ringWritten+=2;
-            if (l || r) ++marble_speaker_ioa2[13];
-        }
-        previousGain=gain;
-        ++marble_audio_stats[54];marble_audio_stats[55]+=frames*2;
-    }
-    IOLockWakeup(lock,&count,false);
-    IOLockUnlock(lock);
-}
 // The modem owner reports occupancy independently of voice media demand.
 // Ringing, hold and calls which did not originate here also preempt input.
 extern "C" void marble_voice_occupied(bool occupied) {

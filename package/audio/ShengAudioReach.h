@@ -42,7 +42,6 @@ extern "C" {
 #define AR_SG_MIC 0x4007u
 #define AR_IID_PLAY_SHMEM 0x6001u
 #define AR_IID_PLAY_DEC 0x6002u
-#define AR_IID_AW_RX 0x42d3u
 #define AR_IID_PLAY_CNV 0x6003u
 #define AR_IID_SPEAKER_I2S 0x6051u
 #define AR_IID_MIC_DMA 0x6070u
@@ -62,7 +61,6 @@ uint32_t ar_open_marble_tdm_device(uint8_t *, uint32_t, uint32_t, uint32_t);
 uint32_t ar_config_marble_tdm_device(uint8_t *, uint32_t, uint32_t, uint32_t, const ArFormat *);
 uint32_t ar_open_speaker_device(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token);
 uint32_t ar_config_speaker_device(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token, const ArFormat *f);
-uint32_t ar_open_aw_playback_stream(uint8_t *, uint32_t, uint32_t, uint32_t);
 uint32_t ar_open_playback_stream(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token);
 uint32_t ar_config_playback_stream(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token, const ArFormat *f);
 uint32_t ar_config_playback_shmem(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token, const ArFormat *f);
