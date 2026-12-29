@@ -110,7 +110,7 @@ def prepare_bridge(qcom, out):
            part('static void bb_activation_prov_poll(uint32_t now)\n{', '// Observe physical card presence') +
            part("// CommCenter's own EF_ICCID", '// A private request the bridge answers'))
     (staging / 'MarbleSimState.inc').write_text(sim)
-    for name in ('MarbleWdsOwner.inc', 'MarbleNasBridge.inc', 'MarbleTelephony.inc',
+    for name in ('MarbleWdsOwner.inc', 'MarbleAttachProfile.inc', 'MarbleNasBridge.inc', 'MarbleTelephony.inc',
                  'MarbleCarrier.inc', 'MarbleLineInfo.inc', 'MarbleCommCenter.inc'):
         shutil.copyfile(ROOT / 'package' / name, staging / name)
     for name in ('xigua-commcenter.patch', 'xigua-bearer.patch', 'marble-transport-counts.patch',
@@ -119,6 +119,6 @@ def prepare_bridge(qcom, out):
                  'marble-sahara-bridge.patch', 'marble-sim-owner.patch', 'marble-sim-bridge.patch',
                  'marble-host-frames.patch', 'marble-uim-view.patch', 'marble-power-wake.patch', 'marble-mfse.patch',
                  'marble-pdc.patch', 'marble-native-voice.patch', 'marble-dds.patch', 'marble-nas-delivery.patch',
-                 'marble-call-recovery.patch'):
+                 'marble-call-recovery.patch', 'marble-attach-profile.patch'):
         apply_patch(staging, name)
     return staging / 'coachz_baseband.cpp'

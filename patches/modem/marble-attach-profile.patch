@@ -1,0 +1,82 @@
+--- a/MarbleEmbedded.inc
++++ b/MarbleEmbedded.inc
+@@ -18,12 +18,25 @@
+ EmbeddedBearer bb_embedded;
+ void bb_embedded_withdraw_ifnet();
+ bool bb_embedded_active();
++bool bb_attach_before_bearer(uint32_t now);
++static bool mnAliasAllowed();
+ bool bb_embedded_selected() { return native_xigua_wds[0]!=0; }
+ 
+ bool bb_embedded_host_allowed(uint32_t service,const uint8_t *sdu,unsigned bytes)
+ {
+     if(!bb_embedded_selected()||service!=CBD_SVC_WDS||bytes<7||sdu[0]!=0)return true;
+     switch(cbd_rd16(sdu+3)){
++    case 0xc8: {
++        // 24A446 CommCenter pushes the carrier attach APN before DMS Online.
++        // Keep the stock request intact until our WDS session owns the bearer.
++        // Marble uses real 1:1 dual-SIM mode (mnAliasAllowed() is false), so
++        // this mirrors xigua's !bb_xigua_alias_allowed() condition.
++        if(bb_embedded.session.epoch||bb_embedded.start_retries||
++           mnAliasAllowed()||!cbd_sdu_ok(sdu,bytes))return false;
++        static unsigned reports;
++        if(reports++<8)printf("XIGUA baseband: stock WDS attach APN forwarded\n");
++        return true;
++    }
+     case 0x01: case 0x03: case 0x22: case 0x2a: case 0x2b: case QmWdsSettings:
+     case 0x30: case 0x37: case QmWdsFamily: case 0x85: case 0x91:
+     case QmWdsBindMux: case QmWdsBindSubscription: case QmWdsGetSubscription: case 0xcd:
+@@ -83,6 +96,7 @@
+ #endif
+         if(!peer||!bb_embedded.admitted||!bb_embedded.epoch||
+            !marbleCanStart())return;
++        if(!bb_attach_before_bearer(now))return;
+         int slot=cbq_client_alloc(&bb_qmux,CBQ_INTERNAL,CBD_SVC_WDS);
+         if(slot<0){bb_embedded.error=ENOSPC;bb_embedded.closed=true;return;}
+         QmWdsConfig config={};
+--- a/coachz_baseband.cpp
++++ b/coachz_baseband.cpp
+@@ -393,6 +393,7 @@
+ extern "C" { volatile uint32_t native_xigua_voice_host[2][12]; }
+ #include "MarbleVoiceBindings.inc"
+ #include "MarblePdc.inc"
++#include "MarbleAttachProfile.inc"
+ static void bb_sim_request(const struct cbq_result &r, const uint8_t *sdu);
+ 
+ // A request for the modem, with the data port named as this modem has it.
+@@ -401,6 +402,7 @@
+   if (bb_native_power_block_radio_request(r,sdu)) return;
+   if (maHostReset(r,sdu)) return;
+   if (mpRequest(r,sdu)) return;
++  if (cbd_board_request_allowed(r.service,sdu,r.len) && bb_attach_answer(r,sdu)) return;
+   if (!cbd_board_request_allowed(r.service,sdu,r.len) || !bb_embedded_host_allowed(r.service,sdu,r.len)) {
+     const uint32_t n=cbq_private_answer(sdu,r.service,r.cid,CBQ_ERR_NOT_SUPPORTED,nullptr,0,bb_out,sizeof bb_out);
+     if (n) bb_push(r.channel ? CBH_QMUX2 : CBH_QMUX1,bb_out,n);
+@@ -433,6 +435,7 @@
+     if (bb_queue_tx(r.local_port, r.node, r.port, sdu, r.len)) {
+       bb_sim_request(r, sdu);
+       bb_voice_bind_sent(r, sdu, sdu);
++      bb_attach_record_request(r, sdu);
+     }
+     return;
+   }
+@@ -1507,7 +1510,10 @@
+   marbleNasServiceGone(service, node, port);
+   cbq_server_del(&bb_qmux, service, node, port);
+   if (service==CBD_SVC_DPM || service==CBD_SVC_WDA) marble_data_retire();
+-  if (service == CBD_SVC_WDS) bzero(bb_pdp_clients, sizeof bb_pdp_clients);
++  if (service == CBD_SVC_WDS) {
++    bb_attach_peer_removed(node,port);
++    bzero(bb_pdp_clients, sizeof bb_pdp_clients);
++  }
+   IOLockUnlock(bb_lock);
+ }
+ 
+@@ -1548,6 +1554,7 @@
+     bb_voice_status_reply(r,src_node,src_port,bb_out+CBQ_HDR,size);
+     // A temporary eUICC card-status indication is not the restored logical SIM.
+     const uint8_t *sdu = static_cast<const uint8_t *>(body);
++    bb_attach_observe(r,src_port,sdu,size);
+     if (bb_esim.freeze && r.service == CBE_SVC_UIM && size >= 7 &&
+         sdu[0] == CBQ_QMI_INDICATION && cbd_rd16(sdu + 3) == 0x32u) {
+       IOLockUnlock(bb_lock);
