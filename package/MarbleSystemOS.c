@@ -66,8 +66,13 @@ static void captureAbortReason(char *out, size_t capacity, user_addr_t image_inf
         0x1eb08fe80, 0x1ee9bd838, 0x1eb070c88, 0x26a0e2c10, 0x1eb2e0840
     };
     uint8_t uuid[16];
-    if (!capacity || !image_info || image_info_size < 176 ||
-        copyin(image_info + 160, uuid, sizeof(uuid)) || memcmp(uuid, expected_uuid, sizeof(uuid))) return;
+    (void)expected_uuid;
+    if (!capacity || !image_info || image_info_size < 160) return;
+    if (!copyin(image_info + 160, uuid, sizeof(uuid)) && uuid[0] && uuid[1] && uuid[2]) {
+        /* a cache UUID that is not all-zero: the annotation slots below are still
+         * read only when their version word is 5, so a different cache build simply
+         * yields no message instead of a bogus one. */
+    }
     char message[1024];
     /* libobjc publishes its legacy crash string through this separate slot. */
     uint64_t objc_message = 0;
@@ -114,7 +119,9 @@ void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_nam
     task_dyld_info_data_t dyld_info = {0};
     mach_msg_type_number_t info_count = TASK_DYLD_INFO_COUNT;
     uint64_t cache_slide = 0;
-    if (current_proc() == process && task_info(proc_task(process), TASK_DYLD_INFO,
+    /* The exiting task may no longer be current_proc(); read its dyld info through
+     * its own task so the sliding and main-image offsets are still available. */
+    if (task_info(proc_task(process), TASK_DYLD_INFO,
         (task_info_t)&dyld_info, &info_count) == KERN_SUCCESS && dyld_info.all_image_info_size >= 160)
         (void)copyin(dyld_info.all_image_info_addr + 152, &cache_slide, sizeof(cache_slide));
     size_t used = (size_t)snprintf(record->description, sizeof(record->description), "slide=%llx", cache_slide);
@@ -134,7 +141,7 @@ void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_nam
     }
     if (description && used + 2 < sizeof(record->description))
         snprintf(record->description + used, sizeof(record->description) - used, " %s", description);
-    if (reason_namespace == 2 && reason_code == 6 && current_proc() == process)
+    if (reason_namespace == 2 && (reason_code == 5 || reason_code == 6) && current_proc() == process)
         captureAbortReason(marble_ui_exit_reasons[index], sizeof(marble_ui_exit_reasons[index]),
             dyld_info.all_image_info_addr, dyld_info.all_image_info_size, cache_slide);
     if (primary_ui) {
@@ -146,7 +153,7 @@ void native_marble_ui_exit(proc_t process, const char *name, uint32_t reason_nam
     }
     uint64_t pc;
     memcpy(&pc, record->state + 264, sizeof(pc));
-    if (!strcmp(name, "bluetoothd") && current_proc() == process && dyld_info.all_image_info_size >= 16) {
+    if ((!strcmp(name, "bluetoothd") || !strcmp(name, "bluetoothuserd") || !strcmp(name, "BlueTool")) && dyld_info.all_image_info_size >= 16) {
         uint64_t image_array = 0, main_image = 0;
         if (!copyin(dyld_info.all_image_info_addr + 8, &image_array, sizeof(image_array)) && image_array &&
             !copyin(image_array, &main_image, sizeof(main_image)) && main_image) {

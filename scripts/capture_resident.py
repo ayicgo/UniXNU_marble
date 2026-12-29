@@ -317,7 +317,7 @@ def capture_log(channel, kernel, output, *, memory=None, symbols=None):
     if memory is None:
         from root_ui import memory_for
         memory = memory_for(channel, symbols)
-    log, info, _, _ = read_message_buffer(memory, symbols, limit=128 * 1024)
+    log, info, _, _ = read_message_buffer(memory, symbols, limit=None)
     if '_native_resident_panic_message' in symbols:
         panic = memory.read(symbols['_native_resident_panic_message'], 512).split(b'\0', 1)[0]
         if panic:

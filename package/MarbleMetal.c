@@ -16,6 +16,7 @@ volatile int native_xigua_clean[8];
 int native_marble_metal_prepare(proc_t, user_addr_t);
 extern void native_marble_bluetooth_addon_ready(void);
 extern void native_marble_video_start(void) __attribute__((weak_import));
+extern void native_marble_camera_start(void) __attribute__((weak_import));
 volatile int marble_addon_install_result;
 boolean_t native_marble_haptics_vnode(vfs_context_t, vnode_t, struct componentname *);
 boolean_t native_marble_haptics_vnode(vfs_context_t context, vnode_t vnode, struct componentname *component)
@@ -621,6 +622,7 @@ int native_marble_metal_prepare(proc_t process, user_addr_t scratch)
             marble_haptics_overlay_stage[0], marble_haptics_overlay_status[0]);
     }
     if (native_marble_video_start) native_marble_video_start();
+    if (native_marble_camera_start) native_marble_camera_start();
     uint32_t modem = 0;
     PE_parse_boot_argn("marble-modem", &modem, sizeof(modem));
     if (modem == 1) {

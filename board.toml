@@ -104,7 +104,7 @@
   "armcpu-edge=1",
   "sheng-gpu-preempt=2",
   "darkwake=0",
-  "bluetooth=0",
+  "bluetooth=1",
   "marble-modem=1",
   "marble-online=1",
   "marble-ipa-stage=98",

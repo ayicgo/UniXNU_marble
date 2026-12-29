@@ -15,14 +15,15 @@ OUT = BUILD/'kernel'
 PKG = DEVICE/'package'
 SRC = DEVICE/'shared/sources'
 IRIS = SRC/'QcomIris'
+CAM = SRC/'QcomCamera'
 LINUX = IRIS/'deps/linux/drivers/media/platform/qcom/iris'
 BOOT = ROOT/'marble-boot/obj'
 STORAGE = ROOT/'marble-storage/obj'
 LATE = {'MarbleBattery', 'MarbleBootWatchdog', 'MarbleUsb', 'NativeHomeInput',
         'MarbleWifiNet', 'NativeAES', 'NativeKeyStoreEvents', 'MarbleRootDisk',
-        'IOBlockStorageDevice', 'VtParavirt', 'coachz_baseband', 'MarbleCodecDevice'}
+        'IOBlockStorageDevice', 'VtParavirt', 'coachz_baseband', 'MarbleCodecDevice', 'MarbleVirtualUvc'}
 INCLUDES = [PKG/'MarblePkg/Include', SRC/'ArmSmmu4K', SRC/'Ath12kWifi/include',
-            SRC/'QcomGeniSpi', IRIS/'include', IRIS/'shim', IRIS/'kernel', LINUX]
+            SRC/'QcomGeniSpi', IRIS/'include', IRIS/'shim', IRIS/'kernel', CAM/'include', CAM/'kernel', LINUX]
 
 
 def board_sources():
@@ -58,6 +59,13 @@ def board_sources():
         yield None, IRIS/'src'/(name + '.c')
     for name in ('IrisMedia', 'VtHost', 'VtParavirt'):
         yield None, IRIS/'kernel'/(name + '.cpp')
+    for name in ('QcomCamHw', 'QcomCamCci', 'QcomCamCsiphy', 'QcomCamCsid',
+                 'QcomCamVfe', 'QcomCamSensor', 'QcomCamIsp', 'QcomCamPipeline'):
+        yield None, CAM/'src'/(name + '.c')
+    yield None, CAM/'kernel'/'QcomCameraDarwin.cpp'
+    yield None, PKG/'MarbleCamera.cpp'
+    yield None, PKG/'MarbleVirtualUvc.cpp'
+    yield None, PKG/'MarbleUvcBindings.S'
 
 
 def compile_unit(pair, cellular, incremental=False):
@@ -83,6 +91,13 @@ def compile_unit(pair, cellular, incremental=False):
         flags += ['-Dmarble_original_watchdog_start=marble_original_watchdog_initialize']
     if source.is_relative_to(IRIS) or source.stem.startswith('MarbleVideo'):
         flags += ['-Wno-error']
+    if source.suffix == '.S':
+        import audio_abi
+        obj = k.OUT / (source.stem + '.o')
+        audio_abi.assemble(source, obj)
+        return obj
+    if source.is_relative_to(CAM) or source.stem in ('MarbleCamera', 'MarbleVirtualUvc'):
+        flags += ['-DQCOM_CAM_SOC_SM7475=1', '-Wno-error']
     return k.compile_source(record, source, flags, source.stem in LATE, incremental=incremental)
 
 

@@ -2162,6 +2162,9 @@ extern "C" IOReturn native_adreno_publish(NativeAdrenoVm *vm,NativeAdrenoSubmit 
         did->release();
     }
     service->setName("NativeAdrenoGpu");
+    /* Camera.app and cameracaptured reach NativeAdrenoGpu's AGXDeviceUserClient
+     * through this service; the accelerator itself is a different object. */
+    service->setProperty("NativeSandboxGrantProcess", "*");
     service->registerService();
     return kIOReturnSuccess;
 }

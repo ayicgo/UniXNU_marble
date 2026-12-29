@@ -306,6 +306,28 @@ def pack(kernel, runtime_dir, destination):
     intc[0]['firmware-awake']=bytes(4)
     armio[1].append(({'name': b'wlan\0', 'compatible': b'qcom,wcn6855\0', 'status': b'okay\0',
                       'local-mac-address': bytes(mac)}, []))
+    bt_mac = bytearray(mac)
+    bt_mac[5] = (bt_mac[5] + 1) & 0xff
+    chosen[0]['mac-address-bluetooth0'] = bytes(bt_mac)
+    product['bluetooth'] = struct.pack('<I', 1)
+    product['bluetooth-le'] = struct.pack('<I', 1)
+    product['bluetooth-lea2'] = struct.pack('<I', 1)
+    apple_product = next(node for node in apple[1] if node[0]['name'] == b'product\0')
+    apple_cam = next((c for c in apple_product[1] if c[0]['name'] == b'camera\0'), None)
+    if apple_cam is not None:
+        product_node[1].append(apple_cam)
+    armio[1].append(({'name': b'isp\0', 'device_type': b'isp\0',
+                      'compatible': b'isp,qcom-sm7475\0', 'status': b'okay\0',
+                      'camera-rear': struct.pack('<I', 1),
+                      'camera-front': struct.pack('<I', 1)}, []))
+    armio[1].append(({'name': b'bluetooth\0', 'device_type': b'bluetooth\0',
+                      'compatible': b'bluetooth,n88\0qcom,wcn6855-bt\0', 'status': b'okay\0',
+                      'transport-encoding': struct.pack('<I', 1),
+                      'transport-speed': struct.pack('<I', 3000000),
+                      'supported-profiles': struct.pack('<I', 0x2ffb),
+                      'vendor-id': struct.pack('<I', 0x05ac),
+                      'product-id': struct.pack('<I', 0x12a0),
+                      'local-mac-address': bytes(bt_mac)}, []))
     memory = next(node[0] for node in chosen[1] if node[0]['name'] == b'memory-map\0')
     memory['RootDisks'] = bytes(16)
     # Persistent Data is published by MarbleRootDisk using the mailbox UUID

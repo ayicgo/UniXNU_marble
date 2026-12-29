@@ -79,7 +79,7 @@ constexpr uint32_t kOperatingBaud=3000000;
 // Qualcomm retries an unacknowledged IBS WAKE_IND every 100 ms.
 constexpr uint64_t kRxWakeGraceNs = 250000000ULL;
 constexpr uint64_t kStartupGraceNs=5000000000ULL;
-constexpr uint64_t kDisconnectGraceNs=500000000ULL;
+constexpr uint64_t kDisconnectGraceNs=8000000000ULL;
 bool map(Region &r,uint64_t base,size_t bytes) {
     if(r.va)return true;
     IODeviceMemory *memory=IODeviceMemory::withRange(base,bytes);
@@ -91,9 +91,9 @@ void barrier(){__asm__ volatile("dsb sy" ::: "memory");}
 uint64_t nowNs(void *){uint64_t ns;absolutetime_to_nanoseconds(mach_absolute_time(),&ns);return ns;}
 static bool connectionOpcode(unsigned opcode) {
     switch (opcode) {
-    case 0x0405: case 0x0406: case 0x0408: case 0x0409: case 0x040a:
+    case 0x0405: case 0x0406: case 0x0408: case 0x0409: case 0x040a: case 0x040b: case 0x040c:
     case 0x0411: case 0x0413: case 0x0419: case 0x041b: case 0x041c:
-    case 0x041d: case 0x041f: case 0x042b: case 0x0434: case 0x042c:
+    case 0x041d: case 0x041f: case 0x042a: case 0x042b: case 0x0434: case 0x042c: case 0x042e: case 0x0430:
     case 0x042d: case 0x200d: case 0x200e: case 0x2013: case 0x2016:
     case 0x2019: case 0x201a: case 0x201b: case 0x2043:
         return true;
@@ -211,7 +211,7 @@ void traceHci(void *,bool tx,uint8_t type,const uint8_t *p,size_t n) {
         if (n < 3) return;
         flags = p[2];
         break;
-    case 0x31:break;
+    case 0x17: case 0x18: case 0x31: case 0x33: case 0x34: case 0x35: case 0x37: break;
     case 0x32:
         if(n<11)return;
         flags=p[8]|unsigned(p[9])<<8|unsigned(p[10])<<16;break;
@@ -677,10 +677,17 @@ void worker(void *, wait_result_t) {
                 lastSession = session;
                 closeAt = 0;
             } else if (!session && bt.service) {
-                (void)qbt_transport_bind_session(0);
-                qbt_set_service(bt.core, false);
-                bt.service = false;
-                closeAt = nowNs(nullptr) + kDisconnectGraceNs;
+                /* bluetoothd restarts several times while BlueTool is up.
+                 * Keep the radio and the UART.SK binding across that gap so
+                 * the headset link is not powered off between daemon pids. */
+                if (native_bluetooth_processes[2]) {
+                    closeAt = 0;
+                } else {
+                    (void)qbt_transport_bind_session(0);
+                    qbt_set_service(bt.core, false);
+                    bt.service = false;
+                    closeAt = nowNs(nullptr) + kDisconnectGraceNs;
+                }
             }
             pump(nullptr);
             uint8_t tx[2048];
@@ -754,5 +761,5 @@ extern "C" void native_marble_bluetooth_start(void) {
     thread_t thread=nullptr;
     if(kernel_thread_start(worker,nullptr,&thread)==KERN_SUCCESS)thread_deallocate(thread);
     else native_bluetooth_stats[0]=3;
-    if(bt.log>=2 && kernel_thread_start(processWatch,nullptr,&thread)==KERN_SUCCESS)thread_deallocate(thread);
+    if(kernel_thread_start(processWatch,nullptr,&thread)==KERN_SUCCESS)thread_deallocate(thread);
 }

@@ -152,9 +152,7 @@ def finish_kernel(fileset):
     subprocess.run([sys.executable,DEVICE/'scripts/prepare_debug.py','--kernel',fileset,'--output',work/'kernel.release.macho'],check=True)
 
 ANALYSIS_JOBS = {'com.apple.mediaanalysisd', 'com.apple.mediaanalysisd.service',
-                 'com.apple.photoanalysisd',
-                 'com.apple.bluetoothd', 'com.apple.bluetoothuserd',
-                 'com.apple.bluetoothaudiod', 'com.apple.sensorkitd'}
+                 'com.apple.photoanalysisd', 'com.apple.sensorkitd'}
 
 
 def register_posters(cache, files):
@@ -225,6 +223,12 @@ def configure_jobs(data):
         key = '/System/Library/LaunchDaemons/' + label + '.plist'
         if jobs.pop(key)['Label'] != label:
             raise ValueError(key)
+    bt_key = '/System/Library/LaunchDaemons/com.apple.BlueTool.plist'
+    if bt_key in jobs:
+        jobs[bt_key]['UserName'] = 'root'
+        jobs[bt_key]['EnableTransactions'] = True
+        jobs[bt_key]['EnablePressuredExit'] = False
+        jobs[bt_key]['ThrottleInterval'] = 1
     return cache
 
 
@@ -363,7 +367,7 @@ def runtime_build(compiler):
     if not hal.is_dir():
         raise FileNotFoundError(hal)
     for path in hal.rglob('*'):
-        if path.is_file() and path.relative_to(hal).parts[0] != 'BTAudioHALPlugin.driver':
+        if path.is_file():
             files['wired-hal/'+str(path.relative_to(hal))] = (path.stat().st_mode & 0o777, path.read_bytes())
     required = {
         'bin/marble-cellular', 'bin/unixnu-wpa_supplicant',
@@ -448,7 +452,9 @@ def runtime_build(compiler):
     records = {row for row in records if row[:20] not in retired}
     for h in resigned_added:
         records.add(h + bytes([2,0,0,0]))
-    for h in (identity, ui_hash, nm_cdhash, sig['cdhash']):
+    from stage_marble_bluetooth import stage_bluetooth
+    bt_cdhashes = stage_bluetooth(runtime, system, files)
+    for h in (identity, ui_hash, nm_cdhash, sig['cdhash'], *bt_cdhashes):
         records.add(bytes.fromhex(h)+bytes([2,0,0,0]))
     body = b''.join(sorted(records))
     owner.write_bytes(struct.pack('<I16sI',2,hashlib.sha256(body).digest()[:16],len(records))+body)

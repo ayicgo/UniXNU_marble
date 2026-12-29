@@ -102,6 +102,34 @@ static int refreshDisplayCache(proc_t process, user_addr_t scratch, int force)
     return 0;
 }
 
+static int invalidateGestaltOnce(proc_t process, user_addr_t scratch)
+{
+    static const char marker[] = "/private/var/db/.marble-gestalt-bt-cam-v1";
+    if (exists(marker) == 0) return 0;
+    static const char *paths[] = {
+        "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches/com.apple.MobileGestalt.plist",
+        "/private/var/mobile/Library/Preferences/com.apple.MobileGestalt.plist",
+        "/private/var/mobile/Library/Preferences/com.apple.mobilegestalt.plist"
+    };
+    for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); ++i) {
+        char backup[256];
+        snprintf(backup, sizeof(backup), "%s.before-bt-cam-v1", paths[i]);
+        if (exists(paths[i]) == 0) (void)move(process, scratch, paths[i], backup);
+    }
+    int error = copyout(marker, scratch, sizeof(marker));
+    if (!error) {
+        struct open_args req = {.path = scratch, .flags = O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, .mode = 0644};
+        int32_t fd = -1;
+        if (open(process, &req, &fd) == 0 && fd >= 0) {
+            struct close_args creq = {.fd = fd};
+            int32_t dummy = 0;
+            (void)sys_close(process, &creq, &dummy);
+        }
+    }
+    printf("MarbleSetupPolicy: invalidated MobileGestalt cache for bt/camera\n");
+    return 0;
+}
+
 static int migrateNativeDisplay(proc_t process, user_addr_t scratch)
 {
     unsigned identity = 0;
@@ -166,6 +194,7 @@ int native_marble_setup_policy(proc_t process, user_addr_t scratch)
 {
     int app_error = retireSystemAppRequest(process, scratch);
     if (app_error) return app_error;
+    (void)invalidateGestaltOnce(process, scratch);
     int display_error = migrateNativeDisplay(process, scratch);
     if (!display_error) display_error = refreshDisplayCache(process, scratch, 0);
     if (display_error) return display_error;

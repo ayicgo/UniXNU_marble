@@ -54,12 +54,12 @@ static bool trace_command(unsigned opcode)
 {
     return discovery_command(opcode) >= 0 || opcode == 0x0402 ||
         (opcode >= 0x0c00 && opcode < 0x2100) || (opcode & 0xfc00) == 0xfc00 ||
-        opcode == 0x0c01 || opcode == 0x0c03 || opcode == 0x0c45 || opcode == 0x2001 ||
+        opcode == 0x0c01 || opcode == 0x0c03 || opcode == 0x0c18 || opcode == 0x080f || opcode == 0x0c45 || opcode == 0x2001 ||
         opcode == 0x0405 || opcode == 0x0406 || opcode == 0x0408 ||
-        opcode == 0x0409 || opcode == 0x040a || opcode == 0x0411 ||
+        opcode == 0x0409 || opcode == 0x040a || opcode == 0x040b || opcode == 0x040c || opcode == 0x0411 ||
         opcode == 0x0413 || opcode == 0x0419 || opcode == 0x041b ||
         opcode == 0x041c || opcode == 0x041d || opcode == 0x041f ||
-        opcode == 0x042b || opcode == 0x0434 || opcode == 0x042c || opcode == 0x042d ||
+        opcode == 0x042a || opcode == 0x042b || opcode == 0x042c || opcode == 0x042d || opcode == 0x042e || opcode == 0x0430 || opcode == 0x0434 ||
         opcode == 0x200d || opcode == 0x2043 || opcode == 0x200e;
 }
 
@@ -69,7 +69,7 @@ static void trace_event(struct qbt *q, const uint8_t *p, unsigned n)
     bool keep = p[0] == 0x01 || p[0] == 0x02 || p[0] == 0x07 ||
         p[0] == 0x10 || p[0] == 0x22 || p[0] == 0x2f ||
         p[0] == 0x03 || p[0] == 0x05 || p[0] == 0x06 || p[0] == 0x08 ||
-        p[0] == 0x31 || p[0] == 0x32 || p[0] == 0x36 || p[0] == 0x59 ||
+        p[0] == 0x17 || p[0] == 0x18 || p[0] == 0x31 || p[0] == 0x32 || p[0] == 0x33 || p[0] == 0x34 || p[0] == 0x35 || p[0] == 0x36 || p[0] == 0x37 || p[0] == 0x59 ||
         (p[0] == 0x3e && n >= 4 && (p[2] == 0x01 || p[2] == 0x03 || p[2] == 0x05 ||
             p[2] == 0x0a || p[2] == 0x0c || p[2] == 0x29));
     if (n >= 6 && (p[0] == 0x0e || p[0] == 0x0f)) {
@@ -209,6 +209,8 @@ static bool controller_command_ready(const struct qbt *q)
     unsigned length = q->tx[tx_index(q, 3)];
     const bool needs_parameters = (opcode == 0x2043 && length == 26) ||
         (opcode == 0x0c1a && length == 1) ||
+        (opcode == 0x0c18 && length == 2) ||
+        (opcode == 0x080f && length == 2) ||
         (opcode == 0x0405 && length == 13) ||
         (opcode == 0x0c6d && length == 2) ||
         (opcode == 0x2041 && (length == 8 || length == 13)) ||
@@ -242,6 +244,20 @@ static void prepare_controller_command(struct qbt *q)
     // Keep LE_Supported_Host and clear the legacy second parameter.
     if (opcode == 0x0c6d && length == 2) {
         q->tx[tx_index(q, 5)] = 0;
+        return;
+    }
+    /* iOS leaves the controller default page timeout (~5.12 s) and
+     * role-switch policy. A headset that is slow to page then shows up as
+     * Connection Complete 0x04/0x08 and the link flaps. 16.384 s, role
+     * switch off, hold/sniff/park off. */
+    if (opcode == 0x0c18 && length == 2) {
+        q->tx[tx_index(q, 4)] = 0x00;
+        q->tx[tx_index(q, 5)] = 0x40;
+        return;
+    }
+    if (opcode == 0x080f && length == 2) {
+        q->tx[tx_index(q, 4)] = 0x00;
+        q->tx[tx_index(q, 5)] = 0x00;
         return;
     }
     if (opcode == 0x0c1a && length == 1) {
@@ -453,7 +469,7 @@ void qbt_step(struct qbt *q) {
             else { q->tx_head = (q->tx_head + (unsigned)used) % QBT_TX_CAPACITY; q->tx_length -= (unsigned)used; }
             if (used) q->idle_at = t + QBT_TX_IDLE;
         }
-        if (q->ibs && !pending && !q->control_length &&
+        if (q->ibs && q->ops.controller_family != QBT_WCN6855 && !pending && !q->control_length &&
             !q->tx_frame.type && q->tx_state == QBT_AWAKE && q->idle_at && t >= q->idle_at && drained(q)) {
             control(q, SLEEP_IND); q->tx_state = QBT_ASLEEP; q->idle_at = 0; q->stats.sleep_ind++;
         }

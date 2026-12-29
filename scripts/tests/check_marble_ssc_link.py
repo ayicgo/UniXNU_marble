@@ -120,6 +120,7 @@ source = r'''
 #include "MarbleSsc.h"
 #include "QcomQrtr.h"
 extern void marble_qrtr_start(void);
+void marble_adsp_wake_ssc(void) {}
 extern int marble_ssc_snapshot(uint32_t *);
 extern int marble_ssc_diagnostics(uint32_t *);
 extern void marble_ssc_enable_capture(void);
@@ -320,7 +321,7 @@ with tempfile.TemporaryDirectory(prefix='ssc-link-') as tmp:
     src = Path(tmp) / 'probe.c'
     src.write_text(source)
     exe = src.with_suffix('')
-    flags = ['-DMARBLE_ALS_BRIDGE=1'] if os.getenv('MARBLE_ALS_BRIDGE') == '1' else []
+    flags = ['-include', 'stdbool.h'] + (['-DMARBLE_ALS_BRIDGE=1'] if os.getenv('MARBLE_ALS_BRIDGE') == '1' else [])
     subprocess.run(['xcrun', 'clang', *flags, '-std=c11', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I', PKG, src,
                     PKG/'MarbleSsc.c', PKG/'MarbleQrtr.c', PKG/'QcomQrtr.c', '-o', exe], check=True)

@@ -209,6 +209,11 @@ def main():
                                                 GIC_DIST - ARMIO_BASE, GIC_DIST_SIZE,
                                                 GIC_REDIST - ARMIO_BASE, GIC_REDIST_SIZE)),
                             ('redistributor-stride', struct.pack('<Q', 0x40000))]),
+              node('bluetooth', [('device_type', b'bluetooth\0'),
+                                 ('compatible', b'qcom,wcn6855-bt\0'),
+                                 ('transport-encoding', struct.pack('<I', 1)),
+                                 ('transport-speed', struct.pack('<I', 3000000)),
+                                 ('local-mac-address', bytes([0x02, 0x00, 0x68, 0x55, 0x27, 0x01]))]),
               # UFS (0x1d84000) lies below the arm-io window, so a child reg offset would be
               # negative. The node exists only for class matching; NativeUfs takes its
               # physical windows from the board DT constants in GccUfs.h.
