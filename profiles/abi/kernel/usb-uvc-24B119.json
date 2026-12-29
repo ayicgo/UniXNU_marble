@@ -1,9 +1,9 @@
 {
-  "kernelcache_sha256": "8cc8eccc429aa95397aef0ffe64b226e71b014d84190c1e3f84cf5c270a6e6bc",
+  "kernelcache_sha256": "81d0d980adc3d05bbcfb013f2d2e676ef0ceea1974f664dc4f9d59c6dc01a254",
   "collection_slide": 0,
   "controller": {
     "class": "AppleUSBHostController",
-    "vtable": "0xfffffff0080946d8",
+    "vtable": "0xfffffff00824d298",
     "base_slots": 168,
     "instance_size": "0x600",
     "pure_slots": [
@@ -141,11 +141,11 @@
     ],
     "slots": [
       [
-        "0xfffffff009d8456c",
+        "0xfffffff00a3b2f0c",
         "0x3771"
       ],
       [
-        "0xfffffff009d84574",
+        "0xfffffff00a3b2f14",
         "0x56b7"
       ],
       [
@@ -169,7 +169,7 @@
         "0x89a9"
       ],
       [
-        "0xfffffff009d0179c",
+        "0xfffffff00a33013c",
         "0xfffc"
       ],
       [
@@ -197,7 +197,7 @@
         "0x4a6a"
       ],
       [
-        "0xfffffff009d04038",
+        "0xfffffff00a3329d8",
         "0xedc5"
       ],
       [
@@ -225,7 +225,7 @@
         "0x655"
       ],
       [
-        "0xfffffff009d01830",
+        "0xfffffff00a3301d0",
         "0x43aa"
       ],
       [
@@ -317,7 +317,7 @@
         "0xd7"
       ],
       [
-        "0xfffffff009d06444",
+        "0xfffffff00a334de4",
         "0x7c85"
       ],
       [
@@ -449,7 +449,7 @@
         "0xa51b"
       ],
       [
-        "0xfffffff009d056dc",
+        "0xfffffff00a33407c",
         "0x4577"
       ],
       [
@@ -457,7 +457,7 @@
         "0x573c"
       ],
       [
-        "0xfffffff009d09808",
+        "0xfffffff00a3381a8",
         "0x1a4e"
       ],
       [
@@ -477,7 +477,7 @@
         "0xc90d"
       ],
       [
-        "0xfffffff009d04268",
+        "0xfffffff00a332c08",
         "0x7d59"
       ],
       [
@@ -485,19 +485,19 @@
         "0x4897"
       ],
       [
-        "0xfffffff009d01fc8",
+        "0xfffffff00a330968",
         "0x3c68"
       ],
       [
-        "0xfffffff009d03360",
+        "0xfffffff00a331d00",
         "0xb085"
       ],
       [
-        "0xfffffff009d05bf8",
+        "0xfffffff00a334598",
         "0x4529"
       ],
       [
-        "0xfffffff009d06130",
+        "0xfffffff00a334ad0",
         "0x639f"
       ],
       [
@@ -505,19 +505,19 @@
         "0xccfb"
       ],
       [
-        "0xfffffff009d05f7c",
+        "0xfffffff00a33491c",
         "0x55eb"
       ],
       [
-        "0xfffffff009d06370",
+        "0xfffffff00a334d10",
         "0xe933"
       ],
       [
-        "0xfffffff009d0606c",
+        "0xfffffff00a334a0c",
         "0xaec3"
       ],
       [
-        "0xfffffff009d032e0",
+        "0xfffffff00a331c80",
         "0x5ec5"
       ],
       [
@@ -545,7 +545,7 @@
         "0x981a"
       ],
       [
-        "0xfffffff009d073a4",
+        "0xfffffff00a335d44",
         "0xa27f"
       ],
       [
@@ -573,7 +573,7 @@
         "0x86ef"
       ],
       [
-        "0xfffffff009d01e94",
+        "0xfffffff00a330834",
         "0x9be9"
       ],
       [
@@ -585,7 +585,7 @@
         "0x93b7"
       ],
       [
-        "0xfffffff009d0425c",
+        "0xfffffff00a332bfc",
         "0x638e"
       ],
       [
@@ -669,7 +669,7 @@
         "0x2652"
       ],
       [
-        "0xfffffff009d056a4",
+        "0xfffffff00a334044",
         "0x7f14"
       ],
       [
@@ -721,7 +721,7 @@
         "0xe8de"
       ],
       [
-        "0xfffffff009d08854",
+        "0xfffffff00a3371f4",
         "0xa343"
       ],
       [
@@ -761,15 +761,15 @@
         "0x5b2b"
       ],
       [
-        "0xfffffff009d07e60",
+        "0xfffffff00a336800",
         "0x699e"
       ],
       [
-        "0xfffffff009d09238",
+        "0xfffffff00a337bd8",
         "0x2b52"
       ],
       [
-        "0xfffffff009d095f4",
+        "0xfffffff00a337f94",
         "0xf40e"
       ],
       [
@@ -777,11 +777,11 @@
         "0xddb"
       ],
       [
-        "0xfffffff009d08ad4",
+        "0xfffffff00a337474",
         "0xf88"
       ],
       [
-        "0xfffffff009d08b7c",
+        "0xfffffff00a33751c",
         "0x8700"
       ],
       [
@@ -813,103 +813,103 @@
         "0x8654"
       ],
       [
-        "0xfffffff009d09634",
+        "0xfffffff00a337fd4",
         "0x6065"
       ],
       [
-        "0xfffffff009d05eb4",
+        "0xfffffff00a334854",
         "0x8739"
       ],
       [
-        "0xfffffff009d062b8",
+        "0xfffffff00a334c58",
         "0xbf88"
       ],
       [
-        "0xfffffff009d06a98",
+        "0xfffffff00a335438",
         "0x7aa3"
       ],
       [
-        "0xfffffff009d06d8c",
+        "0xfffffff00a33572c",
         "0xf231"
       ],
       [
-        "0xfffffff009d05918",
+        "0xfffffff00a3342b8",
         "0x8698"
       ],
       [
-        "0xfffffff009d05ad4",
+        "0xfffffff00a334474",
         "0x170b"
       ],
       [
-        "0xfffffff009d03790",
+        "0xfffffff00a332130",
         "0x66d4"
       ],
       [
-        "0xfffffff009d03bdc",
+        "0xfffffff00a33257c",
         "0xe07d"
       ],
       [
-        "0xfffffff009d03d94",
+        "0xfffffff00a332734",
         "0x4f67"
       ],
       [
-        "0xfffffff009d0a274",
+        "0xfffffff00a338c14",
         "0xdc7c"
       ],
       [
-        "0xfffffff009d14e64",
+        "0xfffffff00a343804",
         "0xef32"
       ],
       [
-        "0xfffffff009d081f8",
+        "0xfffffff00a336b98",
         "0xf753"
       ],
       [
-        "0xfffffff009d08ef0",
+        "0xfffffff00a337890",
         "0x4812"
       ],
       [
-        "0xfffffff009d0a0d0",
+        "0xfffffff00a338a70",
         "0xe947"
       ],
       [
-        "0xfffffff009d0a170",
+        "0xfffffff00a338b10",
         "0x772e"
       ],
       [
-        "0xfffffff009d0a3ec",
+        "0xfffffff00a338d8c",
         "0x1ce8"
       ],
       [
-        "0xfffffff009d08a48",
+        "0xfffffff00a3373e8",
         "0xf06d"
       ],
       [
-        "0xfffffff009d0b248",
+        "0xfffffff00a339be8",
         "0xb1f"
       ],
       [
-        "0xfffffff009d0b3b0",
+        "0xfffffff00a339d50",
         "0x6414"
       ],
       [
-        "0xfffffff009d0ba9c",
+        "0xfffffff00a33a43c",
         "0x4c77"
       ],
       [
-        "0xfffffff009d0bae4",
+        "0xfffffff00a33a484",
         "0xb039"
       ],
       [
-        "0xfffffff009d0baf0",
+        "0xfffffff00a33a490",
         "0x9966"
       ],
       [
-        "0xfffffff009d077e4",
+        "0xfffffff00a336184",
         "0x4138"
       ],
       [
-        "0xfffffff009d0781c",
+        "0xfffffff00a3361bc",
         "0x919e"
       ],
       [
@@ -921,95 +921,95 @@
         "0xc314"
       ],
       [
-        "0xfffffff009d079d0",
+        "0xfffffff00a336370",
         "0x327"
       ],
       [
-        "0xfffffff009d079dc",
+        "0xfffffff00a33637c",
         "0xb5b0"
       ],
       [
-        "0xfffffff009d07b6c",
+        "0xfffffff00a33650c",
         "0x1c4d"
       ],
       [
-        "0xfffffff009d07cfc",
+        "0xfffffff00a33669c",
         "0xe65f"
       ],
       [
-        "0xfffffff009d07b60",
+        "0xfffffff00a336500",
         "0x9a6a"
       ],
       [
-        "0xfffffff009d07cec",
+        "0xfffffff00a33668c",
         "0xe570"
       ],
       [
-        "0xfffffff009d07e54",
+        "0xfffffff00a3367f4",
         "0xd645"
       ],
       [
-        "0xfffffff009d0c484",
+        "0xfffffff00a33ae24",
         "0x8ee0"
       ],
       [
-        "0xfffffff009d0cea0",
+        "0xfffffff00a33b840",
         "0x4900"
       ],
       [
-        "0xfffffff009d0d3e0",
+        "0xfffffff00a33bd80",
         "0x9497"
       ],
       [
-        "0xfffffff009d0d8cc",
+        "0xfffffff00a33c26c",
         "0x1759"
       ],
       [
-        "0xfffffff009d0dd6c",
+        "0xfffffff00a33c70c",
         "0xafbd"
       ],
       [
-        "0xfffffff009d0e1d0",
+        "0xfffffff00a33cb70",
         "0x3958"
       ],
       [
-        "0xfffffff009d0e634",
+        "0xfffffff00a33cfd4",
         "0xbb6e"
       ],
       [
-        "0xfffffff009d0ead4",
+        "0xfffffff00a33d474",
         "0x637e"
       ],
       [
-        "0xfffffff009d0ef74",
+        "0xfffffff00a33d914",
         "0x2acd"
       ],
       [
-        "0xfffffff009d0f3d8",
+        "0xfffffff00a33dd78",
         "0x6283"
       ],
       [
-        "0xfffffff009d0f83c",
+        "0xfffffff00a33e1dc",
         "0x50bc"
       ],
       [
-        "0xfffffff009d0fd08",
+        "0xfffffff00a33e6a8",
         "0xbb0d"
       ],
       [
-        "0xfffffff009d1021c",
+        "0xfffffff00a33ebbc",
         "0x353f"
       ],
       [
-        "0xfffffff009d10710",
+        "0xfffffff00a33f0b0",
         "0xb0dc"
       ],
       [
-        "0xfffffff009d1077c",
+        "0xfffffff00a33f11c",
         "0xa6ba"
       ],
       [
-        "0xfffffff009d107d0",
+        "0xfffffff00a33f170",
         "0xf2cb"
       ],
       [
@@ -1065,7 +1065,7 @@
         "0xd872"
       ],
       [
-        "0xfffffff009d140fc",
+        "0xfffffff00a342a9c",
         "0xcbe1"
       ],
       [
@@ -1073,99 +1073,99 @@
         "0x6263"
       ],
       [
-        "0xfffffff009d141ec",
+        "0xfffffff00a342b8c",
         "0x3dc9"
       ],
       [
-        "0xfffffff009d14224",
+        "0xfffffff00a342bc4",
         "0x64a0"
       ],
       [
-        "0xfffffff009d143fc",
+        "0xfffffff00a342d9c",
         "0x3089"
       ],
       [
-        "0xfffffff009d14648",
+        "0xfffffff00a342fe8",
         "0x8c14"
       ],
       [
-        "0xfffffff009d14974",
+        "0xfffffff00a343314",
         "0x4dd9"
       ],
       [
-        "0xfffffff009d14a34",
+        "0xfffffff00a3433d4",
         "0x9873"
       ],
       [
-        "0xfffffff009d14a50",
+        "0xfffffff00a3433f0",
         "0x5a71"
       ],
       [
-        "0xfffffff009d10870",
+        "0xfffffff00a33f210",
         "0x27a5"
       ],
       [
-        "0xfffffff009d09640",
+        "0xfffffff00a337fe0",
         "0x41b3"
       ],
       [
-        "0xfffffff009d097b8",
+        "0xfffffff00a338158",
         "0x3b6f"
       ],
       [
-        "0xfffffff009d12480",
+        "0xfffffff00a340e20",
         "0xf318"
       ],
       [
-        "0xfffffff009d1248c",
+        "0xfffffff00a340e2c",
         "0x3928"
       ],
       [
-        "0xfffffff009d127c0",
+        "0xfffffff00a341160",
         "0xadbc"
       ],
       [
-        "0xfffffff009d14b50",
+        "0xfffffff00a3434f0",
         "0x373e"
       ],
       [
-        "0xfffffff009d14ce4",
+        "0xfffffff00a343684",
         "0xdc07"
       ],
       [
-        "0xfffffff009d14e74",
+        "0xfffffff00a343814",
         "0x75b9"
       ],
       [
-        "0xfffffff009d14e84",
+        "0xfffffff00a343824",
         "0x8a33"
       ],
       [
-        "0xfffffff009d12bf0",
+        "0xfffffff00a341590",
         "0x639b"
       ],
       [
-        "0xfffffff009d125e4",
+        "0xfffffff00a340f84",
         "0x8851"
       ],
       [
-        "0xfffffff009d12960",
+        "0xfffffff00a341300",
         "0x1b1c"
       ],
       [
-        "0xfffffff009d14cd4",
+        "0xfffffff00a343674",
         "0x460f"
       ],
       [
-        "0xfffffff009d14e54",
+        "0xfffffff00a3437f4",
         "0x392e"
       ],
       [
-        "0xfffffff009d12bfc",
+        "0xfffffff00a34159c",
         "0x31cc"
       ],
       [
-        "0xfffffff009d12ee0",
+        "0xfffffff00a341880",
         "0x80d8"
       ],
       [
@@ -1177,75 +1177,75 @@
         "0x3b70"
       ],
       [
-        "0xfffffff009d13694",
+        "0xfffffff00a342034",
         "0xa179"
       ],
       [
-        "0xfffffff009d13888",
+        "0xfffffff00a342228",
         "0xbc13"
       ],
       [
-        "0xfffffff009d13a90",
+        "0xfffffff00a342430",
         "0x2700"
       ],
       [
-        "0xfffffff009d140a0",
+        "0xfffffff00a342a40",
         "0x39c8"
       ],
       [
-        "0xfffffff009d108dc",
+        "0xfffffff00a33f27c",
         "0x4824"
       ],
       [
-        "0xfffffff009d10ae4",
+        "0xfffffff00a33f484",
         "0x2fe"
       ],
       [
-        "0xfffffff009d10cc4",
+        "0xfffffff00a33f664",
         "0x9f9c"
       ],
       [
-        "0xfffffff009d10ec8",
+        "0xfffffff00a33f868",
         "0xa631"
       ],
       [
-        "0xfffffff009d10f30",
+        "0xfffffff00a33f8d0",
         "0xca8d"
       ],
       [
-        "0xfffffff009d10f94",
+        "0xfffffff00a33f934",
         "0x30c3"
       ],
       [
-        "0xfffffff009d114c0",
+        "0xfffffff00a33fe60",
         "0x21c5"
       ],
       [
-        "0xfffffff009d11a44",
+        "0xfffffff00a3403e4",
         "0xd5d5"
       ],
       [
-        "0xfffffff009d11abc",
+        "0xfffffff00a34045c",
         "0xad34"
       ],
       [
-        "0xfffffff009d11cac",
+        "0xfffffff00a34064c",
         "0xf823"
       ],
       [
-        "0xfffffff009d12098",
+        "0xfffffff00a340a38",
         "0xefe8"
       ],
       [
-        "0xfffffff009d12fe4",
+        "0xfffffff00a341984",
         "0x9d8d"
       ],
       [
-        "0xfffffff009d13190",
+        "0xfffffff00a341b30",
         "0x7a56"
       ],
       [
-        "0xfffffff009d13494",
+        "0xfffffff00a341e34",
         "0x53dd"
       ],
       [
@@ -1261,7 +1261,7 @@
         "0xada"
       ],
       [
-        "0xfffffff009d13534",
+        "0xfffffff00a341ed4",
         "0x251b"
       ]
     ],
@@ -1976,13 +1976,13 @@
       "__ZN22AppleUSBHostController10gMetaClassE": "0xfffffe000b9a1050",
       "__ZTV22AppleUSBHostController": "0xfffffe00083cbdd8"
     },
-    "metaclass": "0xfffffff00afd0328",
-    "metaclass_ctor": "0xfffffff009d14f80",
-    "get_meta_class": "0xfffffff009d0179c"
+    "metaclass": "0xfffffff00b5123d0",
+    "metaclass_ctor": "0xfffffff00a343920",
+    "get_meta_class": "0xfffffff00a33013c"
   },
   "port": {
     "class": "AppleUSBHostPort",
-    "vtable": "0xfffffff0080959e0",
+    "vtable": "0xfffffff00824e5a0",
     "base_slots": 168,
     "instance_size": "0x3f8",
     "pure_slots": [
@@ -2098,11 +2098,11 @@
     ],
     "slots": [
       [
-        "0xfffffff009d8471c",
+        "0xfffffff00a3b30bc",
         "0x3771"
       ],
       [
-        "0xfffffff009d84724",
+        "0xfffffff00a3b30c4",
         "0x56b7"
       ],
       [
@@ -2126,7 +2126,7 @@
         "0x89a9"
       ],
       [
-        "0xfffffff009d16e88",
+        "0xfffffff00a345828",
         "0xfffc"
       ],
       [
@@ -2154,7 +2154,7 @@
         "0x4a6a"
       ],
       [
-        "0xfffffff009d1e62c",
+        "0xfffffff00a34cfcc",
         "0xedc5"
       ],
       [
@@ -2182,7 +2182,7 @@
         "0x655"
       ],
       [
-        "0xfffffff009d175a8",
+        "0xfffffff00a345f48",
         "0x43aa"
       ],
       [
@@ -2274,7 +2274,7 @@
         "0xd7"
       ],
       [
-        "0xfffffff009d1f080",
+        "0xfffffff00a34da20",
         "0x7c85"
       ],
       [
@@ -2394,7 +2394,7 @@
         "0x6cc3"
       ],
       [
-        "0xfffffff009d176dc",
+        "0xfffffff00a34607c",
         "0x550c"
       ],
       [
@@ -2402,11 +2402,11 @@
         "0xa19a"
       ],
       [
-        "0xfffffff009d1a110",
+        "0xfffffff00a348ab0",
         "0xa51b"
       ],
       [
-        "0xfffffff009d1ac90",
+        "0xfffffff00a349630",
         "0x4577"
       ],
       [
@@ -2414,7 +2414,7 @@
         "0x573c"
       ],
       [
-        "0xfffffff009d23ed0",
+        "0xfffffff00a352870",
         "0x1a4e"
       ],
       [
@@ -2434,7 +2434,7 @@
         "0xc90d"
       ],
       [
-        "0xfffffff009d1c41c",
+        "0xfffffff00a34adbc",
         "0x7d59"
       ],
       [
@@ -2442,19 +2442,19 @@
         "0x4897"
       ],
       [
-        "0xfffffff009d177e0",
+        "0xfffffff00a346180",
         "0x3c68"
       ],
       [
-        "0xfffffff009d1b56c",
+        "0xfffffff00a349f0c",
         "0xb085"
       ],
       [
-        "0xfffffff009d1f8e8",
+        "0xfffffff00a34e288",
         "0x4529"
       ],
       [
-        "0xfffffff009d20090",
+        "0xfffffff00a34ea30",
         "0x639f"
       ],
       [
@@ -2462,15 +2462,15 @@
         "0xccfb"
       ],
       [
-        "0xfffffff009d1fe88",
+        "0xfffffff00a34e828",
         "0x55eb"
       ],
       [
-        "0xfffffff009d202f4",
+        "0xfffffff00a34ec94",
         "0xe933"
       ],
       [
-        "0xfffffff009d1ff8c",
+        "0xfffffff00a34e92c",
         "0xaec3"
       ],
       [
@@ -2542,7 +2542,7 @@
         "0x93b7"
       ],
       [
-        "0xfffffff009d208a0",
+        "0xfffffff00a34f240",
         "0x638e"
       ],
       [
@@ -2626,7 +2626,7 @@
         "0x2652"
       ],
       [
-        "0xfffffff009d203e4",
+        "0xfffffff00a34ed84",
         "0x7f14"
       ],
       [
@@ -2718,15 +2718,15 @@
         "0x5b2b"
       ],
       [
-        "0xfffffff009d21248",
+        "0xfffffff00a34fbe8",
         "0x699e"
       ],
       [
-        "0xfffffff009d208b8",
+        "0xfffffff00a34f258",
         "0x2b52"
       ],
       [
-        "0xfffffff009d208ac",
+        "0xfffffff00a34f24c",
         "0xf40e"
       ],
       [
@@ -2734,11 +2734,11 @@
         "0xddb"
       ],
       [
-        "0xfffffff009d20adc",
+        "0xfffffff00a34f47c",
         "0xf88"
       ],
       [
-        "0xfffffff009d220a4",
+        "0xfffffff00a350a44",
         "0x8700"
       ],
       [
@@ -2770,135 +2770,135 @@
         "0x8654"
       ],
       [
-        "0xfffffff009d2459c",
+        "0xfffffff00a352f3c",
         "0x8f20"
       ],
       [
-        "0xfffffff009d245e0",
+        "0xfffffff00a352f80",
         "0xad7b"
       ],
       [
-        "0xfffffff009d207ec",
+        "0xfffffff00a34f18c",
         "0xac3e"
       ],
       [
-        "0xfffffff009d2d038",
+        "0xfffffff00a35b9d8",
         "0xc6c5"
       ],
       [
-        "0xfffffff009d2264c",
+        "0xfffffff00a350fec",
         "0xdb71"
       ],
       [
-        "0xfffffff009d29688",
+        "0xfffffff00a358028",
         "0x1e6d"
       ],
       [
-        "0xfffffff009d297e8",
+        "0xfffffff00a358188",
         "0x90dc"
       ],
       [
-        "0xfffffff009d29940",
+        "0xfffffff00a3582e0",
         "0x70b5"
       ],
       [
-        "0xfffffff009d2ae74",
+        "0xfffffff00a359814",
         "0xcb55"
       ],
       [
-        "0xfffffff009d27bfc",
+        "0xfffffff00a35659c",
         "0xc091"
       ],
       [
-        "0xfffffff009d1fbb0",
+        "0xfffffff00a34e550",
         "0xff00"
       ],
       [
-        "0xfffffff009d20218",
+        "0xfffffff00a34ebb8",
         "0x5e9d"
       ],
       [
-        "0xfffffff009d1a4dc",
+        "0xfffffff00a348e7c",
         "0x5e52"
       ],
       [
-        "0xfffffff009d1a8fc",
+        "0xfffffff00a34929c",
         "0x4cfb"
       ],
       [
-        "0xfffffff009d1aad8",
+        "0xfffffff00a349478",
         "0x6fa5"
       ],
       [
-        "0xfffffff009d1b01c",
+        "0xfffffff00a3499bc",
         "0xc8ae"
       ],
       [
-        "0xfffffff009d1b330",
+        "0xfffffff00a349cd0",
         "0x79cd"
       ],
       [
-        "0xfffffff009d1b810",
+        "0xfffffff00a34a1b0",
         "0xa46d"
       ],
       [
-        "0xfffffff009d1be1c",
+        "0xfffffff00a34a7bc",
         "0xc0aa"
       ],
       [
-        "0xfffffff009d1c390",
+        "0xfffffff00a34ad30",
         "0x395f"
       ],
       [
-        "0xfffffff009d205f8",
+        "0xfffffff00a34ef98",
         "0x20c7"
       ],
       [
-        "0xfffffff009d1e98c",
+        "0xfffffff00a34d32c",
         "0x6a79"
       ],
       [
-        "0xfffffff009d23efc",
+        "0xfffffff00a35289c",
         "0x839f"
       ],
       [
-        "0xfffffff009d2ed30",
+        "0xfffffff00a35d6d0",
         "0xb615"
       ],
       [
-        "0xfffffff009d20ac4",
+        "0xfffffff00a34f464",
         "0xa802"
       ],
       [
-        "0xfffffff009d20c7c",
+        "0xfffffff00a34f61c",
         "0x9309"
       ],
       [
-        "0xfffffff009d2139c",
+        "0xfffffff00a34fd3c",
         "0xb1f5"
       ],
       [
-        "0xfffffff009d221e8",
+        "0xfffffff00a350b88",
         "0x657"
       ],
       [
-        "0xfffffff009d227e4",
+        "0xfffffff00a351184",
         "0x212"
       ],
       [
-        "0xfffffff009d2b43c",
+        "0xfffffff00a359ddc",
         "0xa7ce"
       ],
       [
-        "0xfffffff009d2b400",
+        "0xfffffff00a359da0",
         "0x8565"
       ],
       [
-        "0xfffffff009d241a8",
+        "0xfffffff00a352b48",
         "0x49b4"
       ],
       [
-        "0xfffffff009d24308",
+        "0xfffffff00a352ca8",
         "0x9afa"
       ],
       [
@@ -2922,111 +2922,111 @@
         "0xa932"
       ],
       [
-        "0xfffffff009d25b64",
+        "0xfffffff00a354504",
         "0xb9c6"
       ],
       [
-        "0xfffffff009d26814",
+        "0xfffffff00a3551b4",
         "0x28b6"
       ],
       [
-        "0xfffffff009d26b68",
+        "0xfffffff00a355508",
         "0x2fd1"
       ],
       [
-        "0xfffffff009d25df4",
+        "0xfffffff00a354794",
         "0xc9c9"
       ],
       [
-        "0xfffffff009d26048",
+        "0xfffffff00a3549e8",
         "0xf94f"
       ],
       [
-        "0xfffffff009d2620c",
+        "0xfffffff00a354bac",
         "0x34ae"
       ],
       [
-        "0xfffffff009d27180",
+        "0xfffffff00a355b20",
         "0xad29"
       ],
       [
-        "0xfffffff009d276d0",
+        "0xfffffff00a356070",
         "0xefe8"
       ],
       [
-        "0xfffffff009d29954",
+        "0xfffffff00a3582f4",
         "0xb131"
       ],
       [
-        "0xfffffff009d2a910",
+        "0xfffffff00a3592b0",
         "0xe195"
       ],
       [
-        "0xfffffff009d2a1a4",
+        "0xfffffff00a358b44",
         "0xcaab"
       ],
       [
-        "0xfffffff009d2a404",
+        "0xfffffff00a358da4",
         "0xcbad"
       ],
       [
-        "0xfffffff009d2a5b0",
+        "0xfffffff00a358f50",
         "0xf593"
       ],
       [
-        "0xfffffff009d2ba0c",
+        "0xfffffff00a35a3ac",
         "0x47e4"
       ],
       [
-        "0xfffffff009d2ce2c",
+        "0xfffffff00a35b7cc",
         "0xb609"
       ],
       [
-        "0xfffffff009d2d334",
+        "0xfffffff00a35bcd4",
         "0x210b"
       ],
       [
-        "0xfffffff009d2d864",
+        "0xfffffff00a35c204",
         "0x2a93"
       ],
       [
-        "0xfffffff009d2e0f4",
+        "0xfffffff00a35ca94",
         "0xba9"
       ],
       [
-        "0xfffffff009d2e694",
+        "0xfffffff00a35d034",
         "0xc062"
       ],
       [
-        "0xfffffff009d2e708",
+        "0xfffffff00a35d0a8",
         "0x1a6b"
       ],
       [
-        "0xfffffff009d2bcec",
+        "0xfffffff00a35a68c",
         "0xcc46"
       ],
       [
-        "0xfffffff009d2cae4",
+        "0xfffffff00a35b484",
         "0xdaf5"
       ],
       [
-        "0xfffffff009d2e9d0",
+        "0xfffffff00a35d370",
         "0xb3f7"
       ],
       [
-        "0xfffffff009d2eb54",
+        "0xfffffff00a35d4f4",
         "0xdba7"
       ],
       [
-        "0xfffffff009d2ecd8",
+        "0xfffffff00a35d678",
         "0xa1f3"
       ],
       [
-        "0xfffffff009d2eb44",
+        "0xfffffff00a35d4e4",
         "0xbecf"
       ],
       [
-        "0xfffffff009d2ecc8",
+        "0xfffffff00a35d668",
         "0xf2be"
       ],
       [
@@ -3038,19 +3038,19 @@
         "0xb58"
       ],
       [
-        "0xfffffff009d2ed40",
+        "0xfffffff00a35d6e0",
         "0xb86d"
       ],
       [
-        "0xfffffff009d2e77c",
+        "0xfffffff00a35d11c",
         "0x53ce"
       ],
       [
-        "0xfffffff009d2e8a8",
+        "0xfffffff00a35d248",
         "0xd80e"
       ],
       [
-        "0xfffffff009d2e998",
+        "0xfffffff00a35d338",
         "0x9cf0"
       ]
     ],
@@ -3500,24 +3500,24 @@
       "__ZN16AppleUSBHostPort10gMetaClassE": "0xfffffe000b9a1108",
       "__ZTV16AppleUSBHostPort": "0xfffffe00083cd0e0"
     },
-    "metaclass": "0xfffffff00afd03e0",
-    "metaclass_ctor": "0xfffffff009d2ee34",
-    "get_meta_class": "0xfffffff009d16e88"
+    "metaclass": "0xfffffff00b512488",
+    "metaclass_ctor": "0xfffffff00a35d7d4",
+    "get_meta_class": "0xfffffff00a345828"
   },
   "helpers": {
-    "__ZNK17AppleUSBIORequest7getPipeEv": "0xfffffff009d711c0",
-    "__ZNK17AppleUSBIORequest9getDeviceEv": "0xfffffff009d711b4",
-    "__ZN17AppleUSBIORequest8completeEv": "0xfffffff009d6f610",
-    "__ZNK17AppleUSBIORequest9getBufferEv": "0xfffffff009d711d8",
-    "__ZNK17AppleUSBIORequest11getIOLengthEv": "0xfffffff009d711f0",
-    "__ZNK17AppleUSBIORequest10getRequestEv": "0xfffffff009d71220",
-    "__ZN17AppleUSBIORequest9setStatusEi": "0xfffffff009d7122c",
-    "__ZN17AppleUSBIORequest19setBytesTransferredEj": "0xfffffff009d71238",
-    "__ZN17AppleUSBIORequest12setTimeStampEy": "0xfffffff009d71244",
-    "__ZNK15IOUSBHostDevice10getAddressEv": "0xfffffff009d548b8",
-    "__ZN13IOUSBHostPipe24withDescriptorsAndOwnersEPKN11StandardUSB18EndpointDescriptorEPKNS0_23ConfigurationDescriptorEP22AppleUSBHostControllerP15IOUSBHostDeviceP18IOUSBHostInterfaceht": "0xfffffff009d612d0",
-    "__ZN13IOUSBHostPipe21getEndpointDescriptorENS_29tGetEndpointDescriptorOptionsE": "0xfffffff009d628bc",
-    "__ZN16AppleUSBHostPort4initEP12OSDictionary": "0xfffffff009d175a8",
-    "__ZN16AppleUSBHostPort5resetEjNS_37AppleUSBHostPortTerminateDeviceReasonE": "0xfffffff009d245e0"
+    "__ZNK17AppleUSBIORequest7getPipeEv": "0xfffffff00a39fb60",
+    "__ZNK17AppleUSBIORequest9getDeviceEv": "0xfffffff00a39fb54",
+    "__ZN17AppleUSBIORequest8completeEv": "0xfffffff00a39dfb0",
+    "__ZNK17AppleUSBIORequest9getBufferEv": "0xfffffff00a39fb78",
+    "__ZNK17AppleUSBIORequest11getIOLengthEv": "0xfffffff00a39fb90",
+    "__ZNK17AppleUSBIORequest10getRequestEv": "0xfffffff00a39fbc0",
+    "__ZN17AppleUSBIORequest9setStatusEi": "0xfffffff00a39fbcc",
+    "__ZN17AppleUSBIORequest19setBytesTransferredEj": "0xfffffff00a39fbd8",
+    "__ZN17AppleUSBIORequest12setTimeStampEy": "0xfffffff00a39fbe4",
+    "__ZNK15IOUSBHostDevice10getAddressEv": "0xfffffff00a383258",
+    "__ZN13IOUSBHostPipe24withDescriptorsAndOwnersEPKN11StandardUSB18EndpointDescriptorEPKNS0_23ConfigurationDescriptorEP22AppleUSBHostControllerP15IOUSBHostDeviceP18IOUSBHostInterfaceht": "0xfffffff00a38fc70",
+    "__ZN13IOUSBHostPipe21getEndpointDescriptorENS_29tGetEndpointDescriptorOptionsE": "0xfffffff00a39125c",
+    "__ZN16AppleUSBHostPort4initEP12OSDictionary": "0xfffffff00a345f48",
+    "__ZN16AppleUSBHostPort5resetEjNS_37AppleUSBHostPortTerminateDeviceReasonE": "0xfffffff00a352f80"
   }
 }
