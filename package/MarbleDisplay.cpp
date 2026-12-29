@@ -40,6 +40,7 @@ extern "C" void native_keyevents_start(void);
 extern "C" void native_marble_touch_report(char *, unsigned);
 extern "C" void native_gop_scanout_restore(void);
 extern "C" void native_legacy_direct_snapshot(void);
+extern "C" volatile uint32_t marble_scanout_latch_count;
 extern "C" uint64_t native_legacy_surface_width(OSObject *), native_legacy_surface_height(OSObject *);
 extern "C" uint64_t native_legacy_surface_stride(OSObject *), native_legacy_surface_allocation(OSObject *);
 extern "C" uint32_t native_legacy_surface_format(OSObject *), native_legacy_surface_planes(OSObject *);
@@ -169,7 +170,11 @@ void native_marble_display_snapshot(void)
 {
     native_marble_touch_report(marble_touch_status, sizeof(marble_touch_status));
     if (!marble_display_mapping || !marble_display_pixels) return;
-    if (!native_gop_scanout_snapshot(marble_display_pixels, marble_display_bytes)) {
+    // The compositor's flips can be owned directly by NativeLegacyDisplay, which
+    // does not update MarbleScanout's boot-ring ownership. Prefer the direct
+    // snapshot whenever direct flips are live and no scanout-ring latch ever ran.
+    const bool directSnapshot = native_legacy_direct[0] > 0 && !marble_scanout_latch_count;
+    if (directSnapshot || !native_gop_scanout_snapshot(marble_display_pixels, marble_display_bytes)) {
         native_legacy_direct_snapshot();
         const volatile uint32_t *source = reinterpret_cast<const volatile uint32_t *>(marble_display_mapping);
         for (uint64_t i = 0; i < marble_display_bytes / 4; ++i) marble_display_pixels[i] = source[i];
