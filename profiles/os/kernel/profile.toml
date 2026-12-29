@@ -27,7 +27,7 @@
 
 ["kernel"]
 # The SDK archive embeds this literal. The linker replaces it with the SystemOS UUID from system.json.
-"linked_systemos_volume_uuid" = "46885FBD-E14C-4630-805A-8AC4BFD8D326"
+"linked_systemos_volume_uuid" = "9F1E9F09-B2A0-4844-98CB-E1025B99C4CE"
 
 ["kernel"."prelink"]
 "early_security_init" = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff00919c088"

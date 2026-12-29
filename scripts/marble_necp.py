@@ -37,6 +37,7 @@ def network_core(archive):
                     '-Wl,-object_path_lto,' + str(lto), '-o', str(out / 'linked.o')], cwd=obj, check=True)
     tmp = out / 'core.tmp.a'
     shutil.copyfile(archive, tmp)
+    subprocess.run(['xcrun', 'ar', 'd', str(tmp), 'justlto.o'], check=True)
     subprocess.run(['xcrun', 'ar', 'rs', str(tmp), str(lto)], check=True)
     tmp.replace(core)
     return core

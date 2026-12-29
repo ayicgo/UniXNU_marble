@@ -215,6 +215,10 @@ def configure_jobs(data):
     for label in ('marble.cellular', 'marble.register-webkit', 'marble.debug', 'wifi.supplicant'):
         name = 'org.unixnu.' + label
         key = '/System/Library/LaunchDaemons/' + name + '.plist'
+        # The diagnostic/WebKit-registration jobs are optional runtime-addon
+        # services; the 24C101 runtime addon predates them.
+        if key not in source and label in ('marble.register-webkit', 'marble.debug'):
+            continue
         if key in cache['LaunchDaemons'] or source[key]['Label'] != name:
             raise ValueError(f'Unexpected board service: {key}')
         cache['LaunchDaemons'][key] = source[key]

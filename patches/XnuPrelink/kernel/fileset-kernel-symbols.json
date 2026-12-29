@@ -616,6 +616,12 @@
       "native_symbol": "_lck_rw_gate_close",
       "evidence": "com.apple.filesystems.apfs __DATA_CONST,__auth_got +0x8f0 corresponds to 24B119 reference target 0xfffffff00a20979c (1 matching imports).",
       "original_sha256": "1afb02b63427396d7c28dcdc1e3ffb5c6b2f6f1fc3a3332897f782169b8560c6"
+    },
+    {
+      "original": "0xfffffff00b01b54c",
+      "native_symbol": "__ZN14IOPMrootDomain17createPMAssertionEyjP9IOServicePKc",
+      "evidence": "11 com.apple.iokit.IOUSBHostFamily chained import slots (e.g. 0xfffffff007f02098) target this 24B119 wrapper; it loads pmAssertions from IOPMrootDomain+0xd0, calls PMAssertionsTracker::createAssertion, and returns the new assertion ID. Apple's shipped 24B119 implementation is a thin wrapper around createAssertion, unlike the local XNU source implementation.",
+      "original_sha256": "0df57b3fe81800572c7ad875f4cc07b782e1f6367be7f251c7f20d45f5a00ef8"
     }
   ],
   "data": [
