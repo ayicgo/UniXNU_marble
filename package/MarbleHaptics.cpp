@@ -248,19 +248,6 @@ int boostVreg(bool on) {
     if (result) return result;
     return writeByte(sdam, 0xe5, 1);
 }
-bool waitBoostReady(uint32_t *status) {
-    constexpr unsigned tries = 100;
-    for (unsigned i = 0; i < tries; ++i) {
-        uint8_t vreg = 0, st4 = 0, follow = 0;
-        if (readByte(boost, 0x46, vreg) || readByte(boost, 0x0b, st4) ||
-            readByte(boost, 0x41, follow)) return false;
-        *status = (uint32_t(vreg) << 8) | st4;
-        if (((vreg & 0x80) && !(follow & 0x80)) ||
-            (!(vreg & 0x80) && !(st4 & 1))) return true;
-        IOSleep(1);
-    }
-    return false;
-}
 int configure() {
     int result = writeByte(cfg, 0x46, 0x80);
     if (result) return result;
@@ -292,31 +279,30 @@ int configure() {
     if (!result && !readByte(ptn, 0x70, value)) note(60, value);
     return result;
 }
+int toggleCalRcClk() {
+    uint8_t mode = 0;
+    int result = readByte(cfg, 0x72, mode);
+    if (!result && (mode & 12) == 4) {
+        result = writeByte(cfg, 0x72, mode & ~12u);
+        if (!result) result = writeByte(cfg, 0x72, mode);
+        if (result) writeByte(cfg, 0x72, mode);
+        else ++marble_haptics_stats[7];
+    }
+    return result;
+}
 int playOnce() {
     int result = configure();
-    if (result) return result;
-    result = writeByte(cfg, 0x66, 0x07);
-    if (result) return result;
-    uint32_t boostStatus = 0;
-    result = boostVreg(true);
-    if (result) return result;
-    if (boost.found) {
-        note(45, boostStatus);
-        if (!waitBoostReady(&boostStatus)) {
-            note(46, 1);
-            boostVreg(false);
-            return kIOReturnNotReady;
-        }
-        note(45, boostStatus);
-    }
-    // qcom-hv-haptics pattern_src: FIFO=0, DIRECT_PLAY=1.
-    result = writeByte(cfg, 0x4c, 0x81);
-    if (result) return result;
-    note(48, milliseconds());
-    IOSleep(playMilliseconds);
-    note(49, milliseconds());
-    // Stop: clear PLAY_EN and keep DIRECT_PLAY as the selected pattern source.
-    result = writeByte(cfg, 0x4c, 0x01);
+    if (!result) result = writeByte(cfg, 0x66, 0x07);
+    uint8_t vreg = 0;
+    if (!result) result = readByte(boost, 0x46, vreg);
+    const bool boostOn = !result && (vreg & 0x80);
+    if (!result) result = writeMasked(cfg, 0x68, 0x01, boostOn ? 1 : 0);
+    if (!result && boostOn) result = toggleCalRcClk();
+    if (!result) result = writeByte(cfg, 0x4c, 0x81);
+    if (!result && !boostOn) result = boostVreg(true);
+    if (!result) { note(48, milliseconds()); IOSleep(playMilliseconds); note(49, milliseconds()); }
+    if (!result) result = writeMasked(cfg, 0x68, 0x01, 0);
+    if (!result) result = writeByte(cfg, 0x4c, 0x01);
     uint8_t value = 0;
     if (!readByte(cfg, 0x4c, value)) note(50, value);
     if (!readByte(cfg, 0x0c, value)) note(51, value);
@@ -377,40 +363,33 @@ extern "C" unsigned native_marble_haptics_period_us(void) { return resonanceUS; 
 extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     if (!amplitude || amplitude > 255 || stopping) return kIOReturnBadArgument;
     int result = 0;
-    const bool reusingBoost = boostHeld;
-    if (!boostHeld) {
-        result = configure();
+    if (!driveActive) {
+        if (!boostHeld) result = configure();
         if (!result) result = writeByte(cfg, 0x66, 0x07);
-        if (!result) result = boostVreg(true);
-        uint32_t status = 0;
-        if (!result && !waitBoostReady(&status)) result = kIOReturnNotReady;
-        note(45, status);
-        if (!result) boostHeld = true;
-    } else if (!driveActive) result = writeByte(cfg, 0x66, 0x07);
-    // HAP520 TOGGLE_CAL_RC_CLK when reusing a live open-loop boost.
-    if (!result && !driveActive && reusingBoost) {
-        uint8_t mode=0;
-        result = readByte(cfg,0x72,mode);
-        // MiCode haptics_open_loop_drive_config toggles CAL_RC_CLK whenever
-        // hBoost is already enabled (chip->hboost_enabled), before play.
-        if (!result && (mode&12)==4) {
-            result = readByte(cfg,0x72,mode);
-            if (!result && (mode&12)==4) {
-                result = writeByte(cfg,0x72,mode&~12u);
-                if (!result) result = writeByte(cfg,0x72,mode);
-                if (result) writeByte(cfg,0x72,mode);
-                else ++marble_haptics_stats[7];
+        if (!result) {
+            uint8_t vreg = 0;
+            result = readByte(boost, 0x46, vreg);
+            const bool boostOn = !result && (vreg & 0x80);
+            // MiCode haptics_open_loop_drive_config: with hBoost already on,
+            // force VREG ready and toggle CAL_RC_CLK when AUTO before play.
+            if (!result) result = writeMasked(cfg, 0x68, 0x01, boostOn ? 1 : 0);
+            if (!result && boostOn) result = toggleCalRcClk();
+            if (!result) result = writeByte(ptn, 0x26, uint8_t(amplitude));
+            if (!result) result = writeByte(cfg, 0x4c, directSource | playEnable);
+            if (!result) {
+                uint8_t value = 0;
+                if (!readByte(cfg, 0x4c, value)) note(61, value);
             }
+            // MiCode haptics_enable_play enables hBoost after SPMI_PLAY.
+            if (!result && !boostOn) result = boostVreg(true);
+            if (!result) boostHeld = true;
         }
-    }
-    if (!result) result = writeByte(ptn, 0x26, uint8_t(amplitude));
-    if (!result && !driveActive) {
-        result = writeByte(cfg, 0x4c, directSource | playEnable);
-        uint8_t value = 0;
-        if (!result && !readByte(cfg, 0x4c, value)) note(61, value);
+    } else {
+        result = writeByte(ptn, 0x26, uint8_t(amplitude));
     }
     if (!result) driveActive = true;
     else {
+        writeMasked(cfg, 0x68, 0x01, 0);
         writeByte(cfg, 0x4c, 0x01);
         boostVreg(false);
         boostHeld = driveActive = false;
@@ -419,7 +398,8 @@ extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     return result;
 }
 extern "C" int native_marble_haptics_quiet(void) {
-    int result = writeByte(cfg, 0x4c, directSource);
+    int result = writeMasked(cfg, 0x68, 0x01, 0);
+    if (!result) result = writeByte(cfg, 0x4c, directSource);
     uint8_t value = 0;
     if (!result && driveActive && !readByte(cfg, 0x4c, value)) note(62, value);
     if (!result && driveActive && !readByte(cfg, 0x0c, value)) note(63, value);
