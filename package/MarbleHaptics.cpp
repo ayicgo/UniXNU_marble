@@ -69,10 +69,10 @@ bool driveActive, boostHeld;
 constexpr uint32_t vmaxMV = 1450, vmaxStepMV = 50;
 constexpr uint32_t tlraUS = 5882, tlraStepUS = 5;
 constexpr uint8_t brakeMode = 1, brakeSineGain = 0, sineWave = 1;
-// HAP_CFG_SPMI_PLAY: keep BRAKE_EN set on both edges of PLAY_EN
-// (Qualcomm msm 9671bc00773d, haptics_enable_play). Mode and samples
-// alone do not arm the HAP520 brake.
-constexpr uint8_t directSource = 0x01, brakeEnable = 0x08, playEnable = 0x80;
+// HAP_CFG_SPMI_PLAY: MiCode marble-s-oss haptics_enable_play writes only
+// pattern_src, plus PLAY_EN while active. Bit 3 (BRAKE_EN) is never set by
+// the marble driver; brake mode/samples alone arm the HAP520 brake.
+constexpr uint8_t directSource = 0x01, playEnable = 0x80;
 constexpr uint8_t brakeSamples[8] = {0xff, 0x3f, 0x1f};
 constexpr uint8_t directAmplitude = 0xff, playMilliseconds = 100;
 
@@ -113,6 +113,12 @@ int writeByte(const Peripheral &peripheral, uint8_t reg, uint8_t value) {
     if (!peripheral.found || !peripheral.writer.va) return kIOReturnNotPermitted;
     peripheral.writer.va[4] = value;
     return transfer(peripheral.writer.va, uint32_t(reg) << 4);
+}
+int writeMasked(const Peripheral &peripheral, uint8_t reg, uint8_t mask, uint8_t value) {
+    uint8_t old = 0;
+    int result = readByte(peripheral, reg, old);
+    if (!result) result = writeByte(peripheral, reg, uint8_t((old & ~mask) | (value & mask)));
+    return result;
 }
 int readPair(const Peripheral &peripheral, uint8_t reg, uint8_t *values) {
     int result = readByte(peripheral, reg, values[0]);
@@ -266,14 +272,19 @@ int configure() {
     if (result) return result;
     uint8_t periodBytes[2] = {};
     if (!readPair(cfg,0x5c,periodBytes)) note(15,(periodBytes[0]<<8)|periodBytes[1]);
-    result = writeByte(cfg, 0x50, uint8_t((brakeMode << 6) | (brakeSineGain << 2) | sineWave));
+    // MiCode haptics_init_drive_config writes BRAKE_MODE_CFG under
+    // BRAKE_MODE_MASK|BRAKE_SINE_GAIN_MASK|BRAKE_WF_SEL_MASK (0xcf).
+    result = writeMasked(cfg, 0x50, 0xcf,
+        uint8_t((brakeMode << 6) | (brakeSineGain << 2) | sineWave));
     if (result) return result;
     // marble.dts root pattern. Keep Xiaomi's DIRECT_PLAY source and
     // auto-resonance policy. WF_SQUARE = 0, WF_SINE = 1 on HAP520.
     for (unsigned i = 0; i < sizeof(brakeSamples) && !result; ++i)
         result = writeByte(ptn, 0x70 + i, brakeSamples[i]);
-    if (!result) result = writeByte(cfg, 0x49, sineWave);
-    if (!result) result = writeByte(cfg, 0x63, 0x00);
+    // DRV_WF_SEL_REG mask DRV_WF_FMT_BIT|DRV_WF_SEL_MASK (0x13).
+    if (!result) result = writeMasked(cfg, 0x49, 0x13, sineWave);
+    // AUTORES_CFG_REG mask AUTORES_EN_BIT (0x80), disabled for DIRECT_PLAY.
+    if (!result) result = writeMasked(cfg, 0x63, 0x80, 0x00);
     if (!result) result = writeByte(ptn, 0x26, directAmplitude);
     uint8_t value = 0;
     if (!result && !readByte(cfg, 0x49, value)) note(58, value);
@@ -366,6 +377,7 @@ extern "C" unsigned native_marble_haptics_period_us(void) { return resonanceUS; 
 extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     if (!amplitude || amplitude > 255 || stopping) return kIOReturnBadArgument;
     int result = 0;
+    const bool reusingBoost = boostHeld;
     if (!boostHeld) {
         result = configure();
         if (!result) result = writeByte(cfg, 0x66, 0x07);
@@ -376,11 +388,12 @@ extern "C" int native_marble_haptics_drive(unsigned amplitude) {
         if (!result) boostHeld = true;
     } else if (!driveActive) result = writeByte(cfg, 0x66, 0x07);
     // HAP520 TOGGLE_CAL_RC_CLK when reusing a live open-loop boost.
-    if (!result && !driveActive && boostHeld) {
-        uint8_t mode=0, vreg=0, follow=0;
-        result = readByte(boost,0x46,vreg);
-        if (!result) result = readByte(boost,0x41,follow);
-        if (!result && (vreg&0x80) && !(follow&0x80)) {
+    if (!result && !driveActive && reusingBoost) {
+        uint8_t mode=0;
+        result = readByte(cfg,0x72,mode);
+        // MiCode haptics_open_loop_drive_config toggles CAL_RC_CLK whenever
+        // hBoost is already enabled (chip->hboost_enabled), before play.
+        if (!result && (mode&12)==4) {
             result = readByte(cfg,0x72,mode);
             if (!result && (mode&12)==4) {
                 result = writeByte(cfg,0x72,mode&~12u);
@@ -392,7 +405,7 @@ extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     }
     if (!result) result = writeByte(ptn, 0x26, uint8_t(amplitude));
     if (!result && !driveActive) {
-        result = writeByte(cfg, 0x4c, directSource | brakeEnable | playEnable);
+        result = writeByte(cfg, 0x4c, directSource | playEnable);
         uint8_t value = 0;
         if (!result && !readByte(cfg, 0x4c, value)) note(61, value);
     }
@@ -406,7 +419,7 @@ extern "C" int native_marble_haptics_drive(unsigned amplitude) {
     return result;
 }
 extern "C" int native_marble_haptics_quiet(void) {
-    int result = writeByte(cfg, 0x4c, directSource | (driveActive ? brakeEnable : 0));
+    int result = writeByte(cfg, 0x4c, directSource);
     uint8_t value = 0;
     if (!result && driveActive && !readByte(cfg, 0x4c, value)) note(62, value);
     if (!result && driveActive && !readByte(cfg, 0x0c, value)) note(63, value);
