@@ -2135,48 +2135,53 @@ bool bootModem() {
         }
         for (; i < n; ++i) dst[i] = src[i];
     };
-    auto zeroWc = [](volatile uint8_t *dst, size_t n) {
-        size_t i = 0;
-        while (i < n && ((uintptr_t)(dst + i) & 7u)) {
-            dst[i] = 0;
-            ++i;
-        }
-        for (; i + 8 <= n; i += 8) *reinterpret_cast<volatile uint64_t *>(dst + i) = 0;
-        for (; i < n; ++i) dst[i] = 0;
-    };
     if (!loadRc) {
         native_modem_stats[4] = 99;
-        constexpr size_t kChunk = 256 * 1024;
-        uint8_t *bounce = static_cast<uint8_t *>(IOMallocData(kChunk));
-        if (!bounce) loadRc = -12;
+        // Match official XiguaMpssBoot::load(): stream each loadable segment in
+        // <=64 KiB chunks with a 16 KiB-aligned per-chunk mapping. Mapping an
+        // entire multi-hundred-MiB segment with IODeviceMemory fails on marble
+        // (the 156 MiB BSS segment at phdr 21 returns ENOMEM).
+        constexpr size_t kChunk = 64 * 1024;
+        constexpr uint64_t kChunkAlign = 0x4000;
+        uint8_t *bounce = static_cast<uint8_t *>(IOMalloc(kChunk));
+        if (!bounce) loadRc = -ENOMEM;
         for (unsigned i = 0; !loadRc && i < mdt.count; ++i) {
             const QcomMdtSegment &s = mdt.segment[i];
-            uint64_t at = 0;
             if (!s.load) continue;
+            uint64_t segOffset = 0;
+            if (qcom_mdt_place(&mdt, i, kModemBase, kModemSize, &segOffset)) { loadRc = -7; break; }
+            if ((segOffset & 3) || (s.memory_size & 3)) { loadRc = -EINVAL; break; }
             native_modem_stats[4] = 1000 + (int32_t)i * 10 + 1;
-            if (qcom_mdt_place(&mdt, i, kModemBase, kModemSize, &at)) { loadRc = -7; break; }
-            const uint64_t segBase = (kModemBase + at) & ~0x3fffULL;
-            const uint64_t segLead = (kModemBase + at) - segBase;
-            const uint64_t segMapLen = (segLead + s.memory_size + 0x3fffULL) & ~0x3fffULL;
-            Window segWin = {};
-            if (!mapWindow(segWin, segBase, segMapLen, kIOMapWriteCombineCache)) { loadRc = -12; break; }
-            volatile uint8_t *to = segWin.va + segLead;
-            for (uint64_t done = 0; !loadRc && done < s.file_size;) {
-                const size_t n = s.file_size - done < kChunk ? (size_t)(s.file_size - done) : kChunk;
-                native_modem_stats[4] = 1000 + (int32_t)i * 10 + 2;
-                if (fwRead(&fw, s.file_offset + done, bounce, n)) { loadRc = -5; break; }
+            for (uint64_t done = 0; !loadRc && done < s.memory_size;) {
+                const size_t n = s.memory_size - done < kChunk ? (size_t)(s.memory_size - done) : kChunk;
+                bzero(bounce, n);
+                if (done < s.file_size) {
+                    const size_t fromFile = s.file_size - done < n ? (size_t)(s.file_size - done) : n;
+                    native_modem_stats[4] = 1000 + (int32_t)i * 10 + 2;
+                    if (fwRead(&fw, s.file_offset + done, bounce, fromFile)) { loadRc = -5; break; }
+                }
+                const uint64_t target = kModemBase + segOffset + done;
+                const uint64_t physical = target & ~(kChunkAlign - 1);
+                const uint64_t bias = target - physical;
+                const uint64_t mapped = (bias + n + kChunkAlign - 1) & ~(kChunkAlign - 1);
+                if (physical < kModemBase || physical + mapped > kModemBase + kModemSize) {
+                    loadRc = -EINVAL;
+                    break;
+                }
+                Window chunkWin = {};
+                if (!mapWindow(chunkWin, physical, mapped, kIOMapWriteCombineCache)) {
+                    loadRc = -ENOMEM;
+                    break;
+                }
                 native_modem_stats[4] = 1000 + (int32_t)i * 10 + 3;
-                copyWc(to + done, bounce, n);
+                copyWc(chunkWin.va + bias, bounce, n);
+                __asm__ volatile("dsb sy" ::: "memory");
+                unmap(chunkWin);
                 done += n;
             }
-            native_modem_stats[4] = 1000 + (int32_t)i * 10 + 4;
-            if (!loadRc && s.memory_size > s.file_size) zeroWc(to + s.file_size, (size_t)(s.memory_size - s.file_size));
-            __asm__ volatile("dsb sy" ::: "memory");
-            native_modem_stats[4] = 1000 + (int32_t)i * 10 + 5;
-            unmap(segWin);
-            native_modem_stats[4] = 1000 + (int32_t)i * 10 + 6;
+            if (!loadRc) native_modem_stats[4] = 1000 + (int32_t)i * 10 + 4;
         }
-        if (bounce) IOFreeData(bounce, kChunk);
+        if (bounce) IOFree(bounce, kChunk);
     }
     vnode_close(fw.vp, FREAD, fw.ctx);
     if (loadRc) {
