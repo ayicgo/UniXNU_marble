@@ -52,6 +52,7 @@ typedef struct QcomCamSensorDesc {
     uint8_t         csi_lanes;
     uint8_t         lane_pos[4];
     uint16_t        lane_assign;       /* default 0x3210 */
+    uint8_t         phy_type;          /* 0 = D-PHY, 1 = C-PHY (3-trio) */
     uint16_t        reset_gpio;
     uint32_t        mclk_hz;
     uint64_t        link_freq_hz;
@@ -68,6 +69,11 @@ typedef struct QcomCamSensorDesc {
     uint32_t        vfe_spi;
     uint32_t        csiphy_spi;
 } QcomCamSensorDesc;
+
+#define OV64B40_RAW_WIDTH    1920U
+#define OV64B40_RAW_HEIGHT   1080U
+#define OV64B40_RAW_STRIDE   2400U /* ALIGN(1920 * 10 / 8, 16) */
+#define OV64B40_RAW_BYTES    (OV64B40_RAW_STRIDE * OV64B40_RAW_HEIGHT)
 
 #define S5KJN1_RAW_WIDTH     4080U
 #define S5KJN1_RAW_HEIGHT    2296U
@@ -111,6 +117,10 @@ const QcomCamSensorReg *qcom_cam_s5kjn1_mode_regs(uint32_t *out_count);
 const QcomCamSensorReg *qcom_cam_ov32d40_init_regs(uint32_t *out_count);
 const QcomCamSensorReg *qcom_cam_ov32d40_mode_regs(uint32_t *out_count);
 #ifdef QCOM_CAM_SOC_SM7475
+const QcomCamSensorReg *qcom_cam_ov64b40_init_regs(uint32_t *out_count);
+const QcomCamSensorReg *qcom_cam_ov64b40_mode_regs(uint32_t *out_count);
+const QcomCamSensorReg *qcom_cam_ov64b40_stream_on_regs(uint32_t *out_count);
+const QcomCamSensorReg *qcom_cam_ov64b40_stream_off_regs(uint32_t *out_count);
 const QcomCamSensorReg *qcom_cam_s5k3p9_init_regs(uint32_t *out_count);
 const QcomCamSensorReg *qcom_cam_s5k3p9_mode_regs(uint32_t *out_count);
 const QcomCamSensorReg *qcom_cam_s5k3p9_stream_on_regs(uint32_t *out_count);

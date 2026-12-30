@@ -672,18 +672,35 @@ class NativeLegacyDisplay : public IOMobileFramebufferLegacy {
         }
     }
     void snapshot() {
-        if(!directOn || shown.slot<0 || !bootMapping || !shown.stride)return;
+        if(!directOn || shown.slot<0 || !bootMapping || !shown.stride) {
+            IOLog("MarbleSnap skip direct=%d slot=%d boot=%d stride=%u\n",
+                  directOn, shown.slot, bootMapping != nullptr, shown.stride);
+            return;
+        }
         IOMemoryDescriptor *source=directSlots[shown.slot].memory;
         PE_Video video={};uint32_t width=0,height=0;getScanoutDimensions(&width,&height);
-        if(!source || PE_current_console(&video) || video.v_baseAddr!=bootMapping->getPhysicalAddress() || video.v_width!=width || video.v_height!=height)return;
-        uint8_t *out=reinterpret_cast<uint8_t *>(bootMapping->getVirtualAddress());
+        const int consoleError=PE_current_console(&video);
+        uint32_t planes=0; uint32_t pslot=0xffffffffu; uint32_t pfmt=0; uint32_t pdw=0,pdh=0;
         if(shown.scene.active) {
             const auto &p=shown.scene.plane[0];
-            if(p.slot<0 || p.geom.sx || p.geom.sy || p.geom.dx || p.geom.dy ||
-               p.geom.dw!=width || p.geom.dh!=height || directSlots[p.slot].ubwcActive ||
-               (p.format!=native_dpu::kFmtBgra8 && p.format!=0x26424741u))return;
-            for(unsigned i=1;i<MarbleDisplay::layers;++i)if(shown.scene.plane[i].slot>=0)return;
+            pslot=(uint32_t)p.slot; pfmt=p.format; pdw=p.geom.dw; pdh=p.geom.dh;
+            for(unsigned i=0;i<MarbleDisplay::layers;++i) if(shown.scene.plane[i].slot>=0) ++planes;
         }
+        const uint32_t ubwcIdx=shown.scene.active?pslot:(uint32_t)shown.slot;
+        const bool ubwc=ubwcIdx<kDirectSlots && directSlots[ubwcIdx].ubwcActive;
+        IOLog("MarbleSnap d=%d ce=%d base=%llx/%llx dim=%ux%u/%ux%u active=%d slot=%d pslot=%d planes=%u pdw=%u pdh=%u fmt=%x ubwc=%d sw=%u sh=%u ss=%u\n",
+              directOn, consoleError, (unsigned long long)video.v_baseAddr,
+              (unsigned long long)(bootMapping?bootMapping->getPhysicalAddress():0),
+              (unsigned)video.v_width, (unsigned)video.v_height, (unsigned)width, (unsigned)height,
+              shown.scene.active, shown.slot, pslot, planes, (unsigned)pdw, (unsigned)pdh,
+              (unsigned)pfmt, ubwc, (unsigned)shown.width, (unsigned)shown.height, (unsigned)shown.stride);
+        if(!source || !width || !height) return;
+        uint32_t rowBytes=video.v_rowBytes;
+        if(rowBytes<width*4) rowBytes=width*4;
+        if(uint64_t(height)*rowBytes>bootMapping->getLength()) return;
+        uint8_t *out=reinterpret_cast<uint8_t *>(bootMapping->getVirtualAddress());
+        if(ubwc) return;
+        if(shown.scene.active && planes>1) return;
         if (shown.width) {
             const uint32_t sourceWidth = shown.width, sourceHeight = shown.height;
             uint32_t *row = static_cast<uint32_t *>(IOMallocData(sourceWidth * sizeof(uint32_t)));
@@ -691,14 +708,14 @@ class NativeLegacyDisplay : public IOMobileFramebufferLegacy {
             for (uint32_t y = 0; y < height; ++y) {
                 const uint64_t offset = uint64_t(y * sourceHeight / height) * shown.stride;
                 if (source->readBytes(offset, row, sourceWidth * sizeof(uint32_t)) != sourceWidth * sizeof(uint32_t)) break;
-                auto *pixels = reinterpret_cast<uint32_t *>(out + uint64_t(y) * video.v_rowBytes);
+                auto *pixels = reinterpret_cast<uint32_t *>(out + uint64_t(y) * rowBytes);
                 for (uint32_t x = 0; x < width; ++x) pixels[x] = row[x * sourceWidth / width];
             }
             IOFreeData(row, sourceWidth * sizeof(uint32_t));
             return;
         }
-        for(uint32_t y=0;y<height && uint64_t(y+1)*video.v_rowBytes<=bootMapping->getLength();++y)
-            if(source->readBytes(uint64_t(y)*shown.stride,out+uint64_t(y)*video.v_rowBytes,uint64_t(width)*4)!=uint64_t(width)*4)return;
+        for(uint32_t y=0;y<height && uint64_t(y+1)*rowBytes<=bootMapping->getLength();++y)
+            if(source->readBytes(uint64_t(y)*shown.stride,out+uint64_t(y)*rowBytes,uint64_t(width)*4)!=uint64_t(width)*4)return;
     }
     void recordPipeErrors(uint32_t p) {
         const uint32_t data=mdp[(p+0x138)/4], meta=mdp[(p+0x12c)/4];

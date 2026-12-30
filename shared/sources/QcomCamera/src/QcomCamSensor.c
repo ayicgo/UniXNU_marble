@@ -2,13 +2,16 @@
 /*
  * QcomCamSensor.c - Sensor descriptors, probe, table programming, stream and exposure/gain control.
  *
- * Covers Xiaomi Pad 6S Pro (sheng):
- *   - Rear Main 50MP : Samsung S5KJN1   (CCI0 M1 @ 0x10, CSIPHY3 4-lane -> CSID_LITE0 -> VFE_LITE0)
- *   - Front 32MP     : OmniVision OV32D40 (CCI1 M1 @ 0x10, CSIPHY4 4-lane -> CSID_LITE1 -> VFE_LITE1)
- *   - Rear Depth 2MP : OmniVision OV02B1B (CCI1 M0 @ 0x3C, CSIPHY1 1-lane)
+ * SM7475 marble descriptors:
+ *   - Rear wide : OmniVision OV64B40 (CCI0 M1 @0x10, CSIPHY2 3-lane -> CSID_LITE0 -> VFE_LITE0)
+ *   - Front     : Samsung S5K3P9 (CCI0 M0 @0x10, CSIPHY3 4-lane -> CSID_LITE1 -> VFE_LITE1)
+ * Generic sheng descriptors (S5KJN1 / OV32D40 / OV02B1B) remain for non-SM7475 builds.
  */
 #include "QcomCamSensor.h"
 #include "QcomCamSensorTables.h"
+#ifdef QCOM_CAM_SOC_SM7475
+#include "QcomCamSensorOv64b40Tables.h"
+#endif
 
 static const QcomCamSensorDesc kShengSensors[QCOM_CAM_SENSOR_COUNT] = {
     {
@@ -19,7 +22,7 @@ static const QcomCamSensorDesc kShengSensors[QCOM_CAM_SENSOR_COUNT] = {
         .cci_idx           = 0,
         .cci_region        = QCOM_CAM_REG_CCI0,
         .cci_master        = 1,             /* marble DTS cam_cci0 master 1 (pins112/113) */
-        .i2c_addr7         = 0x36U,
+        .i2c_addr7         = 0x10U,         /* verified on marble: M1 0x10 returns 0x566442 */
         .csiphy_id         = 2,
         .csiphy_region     = QCOM_CAM_REG_CSIPHY2,
 #else
@@ -34,17 +37,34 @@ static const QcomCamSensorDesc kShengSensors[QCOM_CAM_SENSOR_COUNT] = {
 #endif
         .csid_region       = QCOM_CAM_REG_CSID_LITE0,
         .vfe_region        = QCOM_CAM_REG_VFE_LITE0,
+#ifdef QCOM_CAM_SOC_SM7475
+        /* Official marble OV64B40 blob laneAssign=0x0210 maps 3 C-PHY trios
+         * (0,1,2), not 3-lane D-PHY: CSID lane_type=CPHY, CSIPHY 3-phase path. */
+        .csi_lanes         = 3,
+        .lane_pos          = { 0, 1, 2, 0 },
+        .lane_assign       = 0x0210U,
+        .phy_type          = 1U, /* C-PHY */
+#else
         .csi_lanes         = 4,
         .lane_pos          = { 0, 1, 2, 3 },
         .lane_assign       = 0x3210U,
+#endif
         .reset_gpio        = CAM_GPIO_RST_REAR,
-        .mclk_hz           = 24000000U,
-        .link_freq_hz      = 857600000ULL,
+        .mclk_hz           = 19200000U, /* marble_live.dts clock-rates=<0x124f800> */
+        .link_freq_hz      = 3072000000ULL, /* C-PHY 3-trio 3.072 Gbps/trio (9.216 Gbps total, mode5) */
+#ifdef QCOM_CAM_SOC_SM7475
+        .raw_width         = OV64B40_RAW_WIDTH,
+        .raw_height        = OV64B40_RAW_HEIGHT,
+        .raw_stride        = OV64B40_RAW_STRIDE,
+        .raw_bytes         = OV64B40_RAW_BYTES,
+        .bayer_fmt         = QCOM_CAM_BAYER_BGGR,
+#else
         .raw_width         = S5KJN1_RAW_WIDTH,
         .raw_height        = S5KJN1_RAW_HEIGHT,
         .raw_stride        = S5KJN1_RAW_STRIDE,
         .raw_bytes         = S5KJN1_RAW_BYTES,
         .bayer_fmt         = QCOM_CAM_BAYER_GRBG,
+#endif
 #ifdef QCOM_CAM_SOC_SM7475
         .chip_id_reg       = 0x300AU,
         .chip_id_reg_bytes = 2U,
@@ -198,6 +218,30 @@ const QcomCamSensorReg *qcom_cam_ov32d40_mode_regs(uint32_t *out_count)
 }
 
 #ifdef QCOM_CAM_SOC_SM7475
+const QcomCamSensorReg *qcom_cam_ov64b40_init_regs(uint32_t *out_count)
+{
+    if (out_count) *out_count = (uint32_t)(sizeof(kOv64b40InitRegs) / sizeof(kOv64b40InitRegs[0]));
+    return kOv64b40InitRegs;
+}
+
+const QcomCamSensorReg *qcom_cam_ov64b40_mode_regs(uint32_t *out_count)
+{
+    if (out_count) *out_count = (uint32_t)(sizeof(kOv64b40Mode1920x1080Regs) / sizeof(kOv64b40Mode1920x1080Regs[0]));
+    return kOv64b40Mode1920x1080Regs;
+}
+
+const QcomCamSensorReg *qcom_cam_ov64b40_stream_on_regs(uint32_t *out_count)
+{
+    if (out_count) *out_count = (uint32_t)(sizeof(kOv64b40StreamOnRegs) / sizeof(kOv64b40StreamOnRegs[0]));
+    return kOv64b40StreamOnRegs;
+}
+
+const QcomCamSensorReg *qcom_cam_ov64b40_stream_off_regs(uint32_t *out_count)
+{
+    if (out_count) *out_count = (uint32_t)(sizeof(kOv64b40StreamOffRegs) / sizeof(kOv64b40StreamOffRegs[0]));
+    return kOv64b40StreamOffRegs;
+}
+
 const QcomCamSensorReg *qcom_cam_s5k3p9_init_regs(uint32_t *out_count)
 {
     if (out_count) *out_count = (uint32_t)(sizeof(kS5k3p9InitRegs) / sizeof(kS5k3p9InitRegs[0]));
@@ -292,6 +336,20 @@ uint32_t qcom_cam_sensor_set_exposure(const QcomCamOps *ops, QcomCamSensorId id,
     const QcomCamSensorDesc *d = qcom_cam_sensor_desc(id);
     if (!ops || !d) return CCI2_ERR_BAD_ARG;
 #ifdef QCOM_CAM_SOC_SM7475
+    if (id == QCOM_CAM_REAR_MAIN) {
+        /* OV64B40 20-bit coarse integration time in 0x3500..0x3502 (mode5 VTS=2500). */
+        uint32_t cit = lines;
+        if (cit < 4U) cit = 4U;
+        else if (cit > 2484U) cit = 2484U;
+        uint32_t err = qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                              0x3500U, (uint16_t)((cit >> 16) & 0xFFU), 1U);
+        if (err) return err;
+        err = qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                     0x3501U, (uint16_t)((cit >> 8) & 0xFFU), 1U);
+        if (err) return err;
+        return qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                      0x3502U, (uint16_t)(cit & 0xFFU), 1U);
+    }
     if (id == QCOM_CAM_FRONT) {
         /* S5K3P9 AE mapping from xigua apply_sensor_ae (sheng SM8550 24A446):
          * CIT 16..2990 lines in 0x0202 (2-byte); analog gain x256 -> reg 0x20..0x200. */
@@ -301,7 +359,7 @@ uint32_t qcom_cam_sensor_set_exposure(const QcomCamOps *ops, QcomCamSensorId id,
         return qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
                                       0x0202U, (uint16_t)cit, 2U);
     }
-    return 0xDEAD1001U; /* marble OV64B40 exposure registers not ported yet */
+    return CCI2_ERR_BAD_ARG;
 #endif
 
     if (id == QCOM_CAM_REAR_MAIN) {
@@ -329,6 +387,14 @@ uint32_t qcom_cam_sensor_set_gain(const QcomCamOps *ops, QcomCamSensorId id, uin
     const QcomCamSensorDesc *d = qcom_cam_sensor_desc(id);
     if (!ops || !d) return CCI2_ERR_BAD_ARG;
 #ifdef QCOM_CAM_SOC_SM7475
+    if (id == QCOM_CAM_REAR_MAIN) {
+        /* OV64B40 gain 0x3508/0x3509 (vendor default 0x0800 in init table). */
+        const uint32_t err = qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                                    0x3508U, (uint16_t)((gain_reg >> 8) & 0xFFU), 1U);
+        if (err) return err;
+        return qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                      0x3509U, (uint16_t)(gain_reg & 0xFFU), 1U);
+    }
     if (id == QCOM_CAM_FRONT) {
         /* S5K3P9 analog gain register: 0x20 = 1x (256/8), 0x200 = 16x (4096/8). */
         uint16_t reg = gain_reg;
@@ -337,7 +403,7 @@ uint32_t qcom_cam_sensor_set_gain(const QcomCamOps *ops, QcomCamSensorId id, uin
         return qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
                                       0x0204U, reg, 2U);
     }
-    return 0xDEAD1001U; /* marble OV64B40 gain registers not ported yet */
+    return CCI2_ERR_BAD_ARG;
 #endif
 
     if (id == QCOM_CAM_REAR_MAIN) {
@@ -368,6 +434,26 @@ uint32_t qcom_cam_sensor_start_stream(const QcomCamOps *ops, QcomCamSensorId id,
     if (out_ok) *out_ok = 0U;
     if (out_first_err) *out_first_err = 0U;
 #ifdef QCOM_CAM_SOC_SM7475
+    if (id == QCOM_CAM_REAR_MAIN) {
+        /* OV64B40: official marble init table (starts with 0x0103=1 soft reset + 5 ms),
+         * mode 5 1920x1080 table, vendor default exposure/gain, then 0x0100=1 stream-on. */
+        uint32_t ok = 0U, first_err = 0U;
+        first_err = qcom_cam_sensor_write_table(ops, d, kOv64b40InitRegs,
+                        (uint32_t)(sizeof(kOv64b40InitRegs) / sizeof(kOv64b40InitRegs[0])), &ok);
+        if (first_err == 0U) {
+            first_err = qcom_cam_sensor_write_table(ops, d, kOv64b40Mode1920x1080Regs,
+                            (uint32_t)(sizeof(kOv64b40Mode1920x1080Regs) / sizeof(kOv64b40Mode1920x1080Regs[0])), &ok);
+        }
+        if (first_err == 0U) {
+            (void)qcom_cam_sensor_set_exposure(ops, id, 2404U);
+            (void)qcom_cam_sensor_set_gain(ops, id, 0x0800U);
+            first_err = qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7,
+                                               0x0100U, 0x0001U, 1U);
+        }
+        if (out_ok) *out_ok = ok;
+        if (out_first_err) *out_first_err = first_err;
+        return first_err;
+    }
     if (id == QCOM_CAM_FRONT) {
         /* Front S5K3P9: init (with 0x6010=1 + 3000us delay), 2304x1728 mode,
          * then stream-on (0x0100=0x0100 -> 0x0100=0x01, 0x0101=0x00). */
@@ -384,9 +470,7 @@ uint32_t qcom_cam_sensor_start_stream(const QcomCamOps *ops, QcomCamSensorId id,
         if (out_first_err) *out_first_err = err;
         return err;
     }
-    /* Rear OV64B40 streaming tables are not ported yet; do not write S5KJN1/OV32D40
-     * register sequences to marble sensors. */
-    return 0xDEAD1001U;
+    return CCI2_ERR_BAD_ARG;
 #endif
 
     uint32_t first_err = 0U;
@@ -446,9 +530,9 @@ void qcom_cam_sensor_stop_stream(const QcomCamOps *ops, QcomCamSensorId id)
         uint32_t ok = 0U;
         (void)qcom_cam_sensor_write_table(ops, d, kS5k3p9StreamOffRegs,
                     (uint32_t)(sizeof(kS5k3p9StreamOffRegs) / sizeof(kS5k3p9StreamOffRegs[0])), &ok);
+    } else if (id == QCOM_CAM_REAR_MAIN) {
+        (void)qcom_cam_cci_write_reg(ops, d->cci_region, d->cci_master, d->i2c_addr7, 0x0100U, 0x0000U, 1U);
     }
-    /* Rear OV64B40 has no ported stream-off table yet: never write the old
-     * S5KJN1/OV32D40 stop registers to marble hardware. */
     return;
 #endif
 

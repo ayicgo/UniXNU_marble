@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /*
- * QcomCamVfe.h - Qualcomm SM8550 Titan 780 VFE_LITE (Gen3) write-master DMA engine.
+ * QcomCamVfe.h - Qualcomm SM7475 Titan 680 VFE_LITE (bus ver3 / top ver4) WM engine.
  *
- * Aligns 1:1 with Linux drivers/media/platform/qcom/camss/camss-vfe-gen3.c.
+ * Register layout follows vendor cam_vfe_lite68x.h + cam_vfe_bus_ver3.c:
+ *   top 0x1000/0x2800, bus common/RDI0..3 0x1200/0x1400.., RDI0 WM = 0x1400.
  */
 #ifndef QCOM_CAM_VFE_H
 #define QCOM_CAM_VFE_H
@@ -13,32 +14,40 @@
 extern "C" {
 #endif
 
-#define VFE780_LITE_BUS_BASE          0x0200U
-#define VFE780_BUS_WM_CGC_OVERRIDE    (VFE780_LITE_BUS_BASE + 0x008U)
-#define VFE780_WM_CGC_OVERRIDE_ALL    0x07FFFFFFU
-#define VFE780_BUS_WM_TEST_BUS_CTRL   (VFE780_LITE_BUS_BASE + 0x0DCU)
+#define VFE680_LITE_TOP_BASE          0x1000U
+#define VFE680_TOP_DEBUG_CFG          0x1074U
+#define VFE680_TOP_DEBUG_CFG_EN       0x3U
+#define VFE680_LITE_BUS_BASE          0x1200U
+#define VFE680_BUS_CGC_OVERRIDE       (VFE680_LITE_BUS_BASE + 0x008U)
+#define VFE680_WM_CGC_OVERRIDE_ALL    0x07FFFFFFU
+#define VFE680_BUS_TEST_BUS_CTRL      (VFE680_LITE_BUS_BASE + 0x0DCU)
+#define VFE680_BUS_IRQ_CLEAR0         (VFE680_LITE_BUS_BASE + 0x020U)
+#define VFE680_BUS_IRQ_CLEAR1         (VFE680_LITE_BUS_BASE + 0x024U)
+#define VFE680_BUS_IRQ_CMD            (VFE680_LITE_BUS_BASE + 0x030U)
+#define VFE680_BUS_IRQ_CMD_CLEAR      0x1U
 
-#define VFE780_BUS_WM_CFG(n)          (VFE780_LITE_BUS_BASE + 0x200U + 0x100U * (n))
-#define VFE780_WM_CFG_EN              (1U << 0)
-#define VFE780_WM_CFG_MODE            (1U << 16)
-#define VFE780_BUS_WM_IMAGE_ADDR(n)   (VFE780_LITE_BUS_BASE + 0x204U + 0x100U * (n))
-#define VFE780_BUS_WM_FRAME_INCR(n)   (VFE780_LITE_BUS_BASE + 0x208U + 0x100U * (n))
-#define VFE780_BUS_WM_IMAGE_CFG_0(n)  (VFE780_LITE_BUS_BASE + 0x20CU + 0x100U * (n))
-#define VFE780_WM_IMAGE_CFG_DEFAULT   0xFFFFU
-#define VFE780_BUS_WM_IMAGE_CFG_2(n)  (VFE780_LITE_BUS_BASE + 0x214U + 0x100U * (n))
-#define VFE780_BUS_WM_PACKER_CFG(n)   (VFE780_LITE_BUS_BASE + 0x218U + 0x100U * (n))
-#define VFE780_BUS_WM_IRQ_SUB_PER(n)  (VFE780_LITE_BUS_BASE + 0x230U + 0x100U * (n))
-#define VFE780_BUS_WM_IRQ_SUB_PAT(n)  (VFE780_LITE_BUS_BASE + 0x234U + 0x100U * (n))
-#define VFE780_BUS_WM_FRAMEDROP_PER(n) (VFE780_LITE_BUS_BASE + 0x238U + 0x100U * (n))
-#define VFE780_BUS_WM_FRAMEDROP_PAT(n) (VFE780_LITE_BUS_BASE + 0x23CU + 0x100U * (n))
-#define VFE780_BUS_WM_MMU_PREF_CFG(n) (VFE780_LITE_BUS_BASE + 0x260U + 0x100U * (n))
-#define VFE780_BUS_WM_MMU_PREF_MAX(n) (VFE780_LITE_BUS_BASE + 0x264U + 0x100U * (n))
+#define VFE680_WM_BASE(n)             (0x1400U + 0x100U * (n))
+#define VFE680_BUS_WM_CFG(n)          (VFE680_WM_BASE(n) + 0x00U)
+#define VFE680_WM_CFG_EN              (1U << 0)   /* line-based mode (wm_mode bits 16:17 = 0) */
+#define VFE680_BUS_WM_IMAGE_ADDR(n)   (VFE680_WM_BASE(n) + 0x04U)
+#define VFE680_BUS_WM_FRAME_INCR(n)   (VFE680_WM_BASE(n) + 0x08U)
+#define VFE680_BUS_WM_IMAGE_CFG_0(n)  (VFE680_WM_BASE(n) + 0x0CU)
+#define VFE680_BUS_WM_IMAGE_CFG_1(n)  (VFE680_WM_BASE(n) + 0x10U)
+#define VFE680_BUS_WM_IMAGE_CFG_2(n)  (VFE680_WM_BASE(n) + 0x14U)
+#define VFE680_BUS_WM_PACKER_CFG(n)   (VFE680_WM_BASE(n) + 0x18U)
+#define VFE680_BUS_WM_IRQ_SUB_PER(n)  (VFE680_WM_BASE(n) + 0x30U)
+#define VFE680_BUS_WM_IRQ_SUB_PAT(n)  (VFE680_WM_BASE(n) + 0x34U)
+#define VFE680_BUS_WM_FRAMEDROP_PER(n) (VFE680_WM_BASE(n) + 0x38U)
+#define VFE680_BUS_WM_FRAMEDROP_PAT(n) (VFE680_WM_BASE(n) + 0x3CU)
+#define VFE680_BUS_WM_MMU_PREF_CFG(n) (VFE680_WM_BASE(n) + 0x60U)
+#define VFE680_BUS_WM_MMU_PREF_MAX(n) (VFE680_WM_BASE(n) + 0x64U)
+#define VFE680_BUS_WM_DEBUG_STATUS_CFG(n) (VFE680_WM_BASE(n) + 0x80U)
 
-#define VFE780_MAX_PA                 0x0000010000000000ULL /* 40-bit PA (pa >> 8 in 32-bit reg) */
+#define VFE680_MAX_PA                 0x0000000100000000ULL /* 32-bit full IOVA (non-expanded lite68x) */
 
-/* Return 0 on success, negative on invalid alignment/address (>40-bit or not 256B-aligned) */
+/* Return 0 on success, negative on invalid alignment/address (>32-bit or not 256B-aligned) */
 int  qcom_cam_vfe_wm_start(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm,
-                           uint64_t initial_pa, uint32_t stride, uint32_t height);
+                           uint64_t initial_pa, uint32_t stride, uint32_t width, uint32_t height);
 int  qcom_cam_vfe_wm_update(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm, uint64_t pa);
 void qcom_cam_vfe_wm_stop(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm);
 

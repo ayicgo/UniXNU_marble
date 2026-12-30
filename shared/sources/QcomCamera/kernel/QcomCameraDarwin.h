@@ -49,6 +49,7 @@ extern volatile int32_t native_camera_stats[16];
 int  qcom_camera_prepare_supplies(void);
 int  qcom_camera_probe(void);
 void qcom_camera_shutdown(void);
+void qcom_camera_rear_scan(void);
 
 /* Camera control API (idx: 0 = rear S5KJN1, 1 = front OV32D40) */
 int  qcom_camera_start(uint32_t idx);
@@ -61,6 +62,11 @@ int  qcom_camera_copy_yuy2(uint32_t idx, uint8_t *yuy2_dst, uint32_t dst_w, uint
  * or negative if no hardware frame is available or on error. */
 int  qcom_camera_grab_yuy2(uint32_t idx, uint8_t *yuy2_dst, uint32_t dst_w, uint32_t dst_h,
                            uint32_t *last_seq, uint32_t timeout_ms);
+/* Wait up to timeout_ms for a new raw frame, then copy packed RAW10 (raw_bytes) to raw_dst.
+ * Returns 1 if a fresh frame was copied, 0 if an old frame was copied after timeout,
+ * or negative if no hardware frame is available or on error. */
+int  qcom_camera_copy_raw(uint32_t idx, uint8_t *raw_dst, size_t dst_bytes,
+                          uint32_t *last_seq, uint32_t timeout_ms);
 int  qcom_camera_set_exposure(uint32_t idx, uint32_t lines);
 int  qcom_camera_set_gain(uint32_t idx, uint16_t gain_reg);
 void qcom_camera_get_info(QcomCameraInfo *out);

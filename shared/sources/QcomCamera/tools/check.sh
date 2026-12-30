@@ -10,7 +10,8 @@ CC="${CC:-cc}"
 CXX="${CXX:-c++}"
 SAN_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 CFLAGS="-std=c11 -O1 -g -Wall -Wextra -Werror -Wshadow -Wconversion -Wsign-conversion -I$ROOT/include $SAN_FLAGS"
-CXXFLAGS="-std=c++20 -O1 -g -Wall -Wextra -Werror -Wshadow -I$ROOT/include -I$ROOT/kernel -I$ROOT/tests/kernel-stub -DQCOM_CAM_HOST_STUB $SAN_FLAGS"
+EXTRA_INC="-I$ROOT/../QcomIris/include -I$ROOT/../ArmSmmu4K -I$ROOT/../../../package"
+CXXFLAGS="-std=c++20 -O1 -g -Wall -Wextra -Werror -Wshadow -I$ROOT/include -I$ROOT/kernel -I$ROOT/tests/kernel-stub $EXTRA_INC -DQCOM_CAM_HOST_STUB $SAN_FLAGS"
 
 CORE_SRCS=(
   "$ROOT/src/QcomCamHw.c"
@@ -53,7 +54,7 @@ done
 echo "[2/3] Freestanding arm64e kernel compile & section placement check..."
 if [[ "$(uname -s)" == "Darwin" ]]; then
   KCFLAGS="-arch arm64e -std=c11 -Oz -Wall -Wextra -Werror -fno-builtin -fno-common -DXNU_TARGET_OS_OSX=1 -I$ROOT/include"
-  KCXXFLAGS="-arch arm64e -std=gnu++2b -Oz -Wall -Wextra -Werror -fno-builtin -fno-common -fno-exceptions -fc++-static-destructors=none -DXNU_TARGET_OS_OSX=1 -I$ROOT/include -I$ROOT/kernel -I$ROOT/tests/kernel-stub"
+  KCXXFLAGS="-arch arm64e -std=gnu++2b -Oz -Wall -Wextra -Werror -fno-builtin -fno-common -fno-exceptions -fc++-static-destructors=none -DXNU_TARGET_OS_OSX=1 -I$ROOT/include -I$ROOT/kernel -I$ROOT/tests/kernel-stub -I$ROOT/../QcomIris/include -I$ROOT/../ArmSmmu4K -I$ROOT/../../../package"
   xcrun clang $KCFLAGS -c "$ROOT/src/QcomCamSensor.c" -o "$BUILD/k_sensor.o"
   xcrun clang $KCFLAGS -DQCOM_CAM_SOC_SM7475 -c "$ROOT/src/QcomCamSensor.c" -o "$BUILD/k_sensor_marble.o"
   xcrun clang $KCFLAGS -c "$ROOT/src/QcomCamCsiphy.c" -o "$BUILD/k_csiphy.o"

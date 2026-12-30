@@ -458,7 +458,17 @@ def runtime_build(compiler):
         records.add(h + bytes([2,0,0,0]))
     from stage_marble_bluetooth import stage_bluetooth
     bt_cdhashes = stage_bluetooth(runtime, system, files)
-    for h in (identity, ui_hash, nm_cdhash, sig['cdhash'], *bt_cdhashes):
+    isp_src = DEVICE/'package/mediacapture'
+    isp_out = runtime/'ISP.mediacapture'
+    subprocess.run(['xcrun','--sdk','iphoneos','clang','-target',IOS_TARGET,
+                    '-isysroot',sdk,'-dynamiclib','-Os','-fblocks','-Wno-deprecated-declarations',
+                    '-install_name','/System/Library/MediaCapture/ISP.mediacapture',
+                    '-framework','CoreFoundation','-framework','CoreMedia','-framework','CoreVideo',
+                    '-framework','IOKit','-framework','Foundation','-lobjc',
+                    *[str(x) for x in sorted(isp_src.glob('*.c'))],'-o',str(isp_out)],check=True)
+    isp_cdhash = sign_binary(isp_out, 'com.unixnu.marble.mediacapture', pagesize=PAGE_SIZE)
+    files['mediacapture/ISP.mediacapture'] = (0o755, isp_out.read_bytes())
+    for h in (identity, ui_hash, nm_cdhash, sig['cdhash'], isp_cdhash, *bt_cdhashes):
         records.add(bytes.fromhex(h)+bytes([2,0,0,0]))
     body = b''.join(sorted(records))
     owner.write_bytes(struct.pack('<I16sI',2,hashlib.sha256(body).digest()[:16],len(records))+body)

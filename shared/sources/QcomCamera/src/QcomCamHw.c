@@ -471,8 +471,8 @@ int qcom_cam_hw_power_up(const QcomCamOps *ops, const uint8_t *cmd_db, uint32_t 
         qcom_cam_rcg2_set(ops, CAMCC_CCI1_RCGR,          0U,  1U, 0U, 0U);
     }
     (void)pll2_ok;
-    /* marble_live.dts sensors: clock-rates = <0x124f800> = 19.2 MHz; xigua verified
-     * S5K3P9 capture with MCLK root CFG=1 (TCXO/1) and MCLK4/MCLK5 19.2 MHz. */
+    /* marble_live.dts sensors: clock-rates = <0x124f800> = 19.2 MHz.  Front S5K3P9
+     * and rear OV64B40 vendor tables both run from the DTS 19.2 MHz MCLK. */
     qcom_cam_rcg2_set(ops, CAMCC_MCLK2_RCGR, 0U, 1U, 0U, 0U); /* 19.200 MHz rear OV64B40 MCLK2 (GPIO102) */
     qcom_cam_rcg2_set(ops, CAMCC_MCLK5_RCGR, 0U, 1U, 0U, 0U); /* 19.200 MHz front S5K3P9 MCLK5 (GPIO105) */
 #else

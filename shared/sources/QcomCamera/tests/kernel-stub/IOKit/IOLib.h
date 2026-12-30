@@ -21,8 +21,11 @@ static constexpr IOOptionBits kIOMemoryMapperNone = 8u;
 
 extern task_t kernel_task;
 
+void IOLog(const char *fmt, ...);
 void IODelay(uint32_t us);
 void IOSleep(uint32_t ms);
 void *IOMallocData(size_t sz);
 void IOFreeData(void *p, size_t sz);
+#define IONewData(type, count) (reinterpret_cast<type *>(IOMallocData(sizeof(type) * (size_t)(count))))
+#define IODeleteData(ptr, type, count) do { (void)sizeof(type); (void)(count); IOFreeData((ptr), 0); } while (0)
 #endif

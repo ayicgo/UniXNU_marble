@@ -13,16 +13,20 @@ int qcom_cam_csid_reset(const QcomCamOps *ops, uint32_t region, uint8_t rdi,
     if (out_version) *out_version = ops->rd32(ops->ctx, region, CSID780_HW_VERSION);
 
     const uint32_t bd_bit = CSID780_LITE_BUF_DONE_RDI(rdi);
-    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_CLEAR, 1U);
+    const uint32_t top_mask = CSID780_TOP_IRQ_RESET_DONE | CSID780_TOP_IRQ_BUF_DONE;
+    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_CLEAR, top_mask);
+    ops->wr32(ops->ctx, region, CSID780_RX_IRQ_CLEAR, 0xFFFFFFFFU);
+    ops->wr32(ops->ctx, region, CSID780_RDI_IRQ_CLEAR(rdi), 0x7FFFFFFFU);
     ops->wr32(ops->ctx, region, CSID780_IRQ_CMD, CSID780_IRQ_CMD_CLEAR);
-    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_MASK, 1U);
+    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_MASK, top_mask);
     ops->wr32(ops->ctx, region, CSID780_BUF_DONE_IRQ_CLEAR, bd_bit);
-    ops->wr32(ops->ctx, region, CSID780_IRQ_CMD, CSID780_IRQ_CMD_CLEAR);
     ops->wr32(ops->ctx, region, CSID780_BUF_DONE_IRQ_MASK, bd_bit);
     ops->wr32(ops->ctx, region, CSID780_RDI_IRQ_MASK(rdi), CSID780_RDI_IRQ_RUP_DONE);
 
+    /* lite680 clear regs: RST_CFG complete CSID + immediate; RST_CMD is either
+     * HW_RST(1) or IRQ_RST(4), never the OR of both. */
     ops->wr32(ops->ctx, region, CSID780_RST_CFG, CSID780_RST_LOCATION | CSID780_RST_MODE);
-    ops->wr32(ops->ctx, region, CSID780_RST_CMD, CSID780_SELECT_HW_RST | CSID780_SELECT_IRQ_RST);
+    ops->wr32(ops->ctx, region, CSID780_RST_CMD, CSID780_SELECT_HW_RST);
 
     int ok = 0;
     for (uint32_t t = 0; t < 200U; t++) {
@@ -40,7 +44,7 @@ int qcom_cam_csid_reset(const QcomCamOps *ops, uint32_t region, uint8_t rdi,
     }
 
     /* Re-arm masks after reset */
-    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_MASK, 1U);
+    ops->wr32(ops->ctx, region, CSID780_TOP_IRQ_MASK, top_mask);
     ops->wr32(ops->ctx, region, CSID780_BUF_DONE_IRQ_CLEAR, bd_bit);
     ops->wr32(ops->ctx, region, CSID780_IRQ_CMD, CSID780_IRQ_CMD_CLEAR);
     ops->wr32(ops->ctx, region, CSID780_BUF_DONE_IRQ_MASK, bd_bit);
@@ -55,32 +59,53 @@ void qcom_cam_csid_configure_stream(const QcomCamOps *ops, uint32_t region,
     const uint8_t dt_id = (uint8_t)(rdi & 0x03U);
     const uint8_t lanes = (cfg->lane_cnt > 0U && cfg->lane_cnt <= 4U) ? cfg->lane_cnt : 4U;
 
-    /* 1. Configure RDI stream (camss-csid-gen3.c::__csid_configure_rdi_stream) */
-    uint32_t rdi_cfg0 = CSID780_RDI_CFG0_TS_EN |
-                        CSID780_RDI_CFG0_TS_STB_SEL |
-                        (CSID780_DECODE_PAYLOAD_ONLY << 12) |
+    /* 1. Configure RDI stream (vendor cam_ife_csid_hw_ver2.c for lite680):
+     * lite680 RDI has no unpack-MSB; CSID passes packed MIPI RAW10 to VFE
+     * (decode_fmt=2, packing_fmt=1), timestamps in cfg1 bit4. */
+    uint32_t rdi_cfg0 = (2U << 12) | /* decode_fmt = CAM_IFE_CSID_PLAIN_FMT? RAW10 decode */
                         ((uint32_t)cfg->data_type << 16) |
                         ((uint32_t)(cfg->vc & 0x1FU) << 22) |
                         ((uint32_t)dt_id << 27);
+    const uint32_t rdi_cfg1 = (1U << 15) | /* packing_fmt = 1 (MIPI packed) */
+                              (1U << 4);  /* timestamp_en */
     ops->wr32(ops->ctx, region, CSID780_RDI_CFG0(rdi), rdi_cfg0);
-    ops->wr32(ops->ctx, region, CSID780_RDI_CFG1(rdi),
-              (1U << 15) | (1U << 10) | (1U << 5) | (1U << 6) | (1U << 7) | (1U << 8));
+    ops->wr32(ops->ctx, region, CSID780_RDI_CFG1(rdi), rdi_cfg1);
+    ops->wr32(ops->ctx, region, CSID780_RDI_IRQ_CLEAR(rdi), 0x7FFFFFFFU);
     ops->wr32(ops->ctx, region, CSID780_RDI_IRQ_SUB_PER(rdi), 0U);
     ops->wr32(ops->ctx, region, CSID780_RDI_IRQ_SUB_PAT(rdi), 1U);
     ops->wr32(ops->ctx, region, CSID780_RDI_CTRL(rdi), 0U);
-    if (enable) rdi_cfg0 |= CSID780_RDI_CFG0_EN;
-    ops->wr32(ops->ctx, region, CSID780_RDI_CFG0(rdi), rdi_cfg0);
 
-    /* 2. Configure CSI2 RX (camss-csid-gen3.c::__csid_configure_rx) */
+    /* 2. Configure CSI2 RX */
+    if (cfg->lane_type == CSID780_LANE_TYPE_CPHY && cfg->lane_cnt > 3U) {
+        return; /* C-PHY supports at most 3 trios on CSIPHY v2.1.3 */
+    }
     const uint32_t rx_cfg0 = (uint32_t)(lanes - 1U) |
                              ((uint32_t)cfg->lane_assign << 4) |
-                             ((uint32_t)(cfg->csiphy_id + CSID780_PHY_SEL_BASE_IDX) << 20);
+                             ((uint32_t)(cfg->csiphy_id + CSID780_PHY_SEL_BASE_IDX) << 20) |
+                             ((uint32_t)(cfg->lane_type & 1U) << CSID780_RX_CFG0_LANE_TYPE_SHIFT);
     ops->wr32(ops->ctx, region, CSID780_RX_CFG0, rx_cfg0);
-    uint32_t rx_cfg1 = CSID780_RX_CFG1_ECC_EN;
+    uint32_t rx_cfg1 = CSID780_RX_CFG1_ECC_EN | CSID780_RX_CFG1_MISR_EN;
     if (cfg->vc > 3U) rx_cfg1 |= CSID780_RX_CFG1_VC_MODE;
     ops->wr32(ops->ctx, region, CSID780_RX_CFG1, rx_cfg1);
+    uint32_t capture_ctrl = CSID780_CAP_LONG_PKT_EN |
+                            ((uint32_t)(cfg->data_type & 0x3FU) << CSID780_CAP_LONG_PKT_DT_SHIFT) |
+                            ((uint32_t)(cfg->vc & 0xFU) << CSID780_CAP_LONG_PKT_VC_SHIFT);
+    if (cfg->lane_type == CSID780_LANE_TYPE_CPHY) {
+        capture_ctrl |= CSID780_CAP_CPHY_PKT_EN |
+                        ((uint32_t)(cfg->data_type & 0x3FU) << CSID780_CAP_CPHY_PKT_DT_SHIFT) |
+                        ((uint32_t)(cfg->vc & 0x3U) << CSID780_CAP_CPHY_PKT_VC_SHIFT);
+    }
+    ops->wr32(ops->ctx, region, CSID780_RX_CAPTURE_CTRL, capture_ctrl);
+    ops->wr32(ops->ctx, region, CSID780_RX_IRQ_CLEAR, 0xFFFFFFFFU);
+    ops->wr32(ops->ctx, region, CSID780_RX_IRQ_MASK,
+              0x019FA800U | 0x00001000U | 0x00200000U);
 
-    /* 3. Start RDI */
+    /* 3. Enable RDI path and start */
+    if (enable) {
+        rdi_cfg0 |= CSID780_RDI_CFG0_EN;
+        ops->wr32(ops->ctx, region, CSID780_RDI_CFG0(rdi), rdi_cfg0);
+        ops->wr32(ops->ctx, region, CSID780_ERR_RECOVERY_CFG0, CSID780_ERR_RECOVERY_CFG0_VAL);
+    }
     ops->wr32(ops->ctx, region, CSID780_RDI_CTRL(rdi), enable ? CSID780_RDI_CTRL_START : 0U);
 }
 

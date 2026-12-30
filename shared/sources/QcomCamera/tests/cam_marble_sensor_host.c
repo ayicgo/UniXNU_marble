@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* SM7475 marble S5K3P9 sensor-table host regression (front S5K3P9 only; OV64B40 gated). */
+/* SM7475 marble sensor-table host regression: front S5K3P9 + rear OV64B40. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -165,7 +165,16 @@ static const WrRec *find_wr(const FakeSensorBus *b, uint16_t reg)
 int main(void)
 {
     const QcomCamSensorDesc *front = qcom_cam_sensor_desc(QCOM_CAM_FRONT);
-    assert(front);
+    const QcomCamSensorDesc *rear = qcom_cam_sensor_desc(QCOM_CAM_REAR_MAIN);
+    assert(front && rear);
+    assert(rear->raw_width == 1920U && rear->raw_height == 1080U);
+    assert(rear->raw_stride == 2400U && rear->raw_bytes == 2592000U);
+    assert(rear->cci_region == QCOM_CAM_REG_CCI0 && rear->cci_master == 1U &&
+           rear->i2c_addr7 == 0x10U);
+    assert(rear->csiphy_id == 2U && rear->csiphy_region == QCOM_CAM_REG_CSIPHY2);
+    assert(rear->csi_lanes == 3U && rear->lane_assign == 0x0210U && rear->phy_type == 1U);
+    assert(rear->chip_id_reg == 0x300AU && rear->chip_id_reg_bytes == 2U &&
+           rear->chip_id_val_bytes == 3U && rear->expected_chip_id == 0x566442U);
     assert(front->raw_width == S5K3P9_RAW_WIDTH &&
            front->raw_height == S5K3P9_RAW_HEIGHT &&
            front->raw_stride == S5K3P9_RAW_STRIDE &&
@@ -206,6 +215,24 @@ int main(void)
     assert(off[0].reg == 0x0100U && off[0].val == 0x0003U && off[0].nbytes == 2U);
     for (uint32_t i = 0U; i < mode_n; i++) assert(mode[i].delay_us == 0U);
     assert(on_n == 2U && off_n == 1U);
+
+    /* OV64B40 official blob tables (init/mode5/stream-on/off). */
+    uint32_t rinit_n = 0U, rmode_n = 0U, ron_n = 0U, roff_n = 0U;
+    const QcomCamSensorReg *rinit = qcom_cam_ov64b40_init_regs(&rinit_n);
+    const QcomCamSensorReg *rmode = qcom_cam_ov64b40_mode_regs(&rmode_n);
+    const QcomCamSensorReg *ron = qcom_cam_ov64b40_stream_on_regs(&ron_n);
+    const QcomCamSensorReg *roff = qcom_cam_ov64b40_stream_off_regs(&roff_n);
+    assert(rinit && rmode && ron && roff);
+    assert(rinit_n == 1810U && rmode_n == 186U && ron_n == 1U && roff_n == 1U);
+    assert(rinit[0].reg == 0x0103U && rinit[0].val == 1U && rinit[0].delay_us == 5000U);
+    assert(find_table_entry(rmode, rmode_n, 0x380EU, 0x0009U, 1U, 0U) >= 0);
+    assert(find_table_entry(rmode, rmode_n, 0x380FU, 0x00C4U, 1U, 0U) >= 0);
+    assert(find_table_entry(rmode, rmode_n, 0x380CU, 0x0001U, 1U, 0U) >= 0);
+    assert(find_table_entry(rmode, rmode_n, 0x380DU, 0x0080U, 1U, 0U) >= 0);
+    assert(find_table_entry(rmode, rmode_n, 0x3820U, 0x0043U, 1U, 0U) >= 0);
+    assert(find_table_entry(rmode, rmode_n, 0x3821U, 0x0015U, 1U, 0U) >= 0);
+    assert(ron[0].reg == 0x0100U && ron[0].val == 0x0001U && ron[0].nbytes == 1U);
+    assert(roff[0].reg == 0x0100U && roff[0].val == 0x0000U && roff[0].nbytes == 1U);
 
     QcomCamOps ops = {0};
     FakeSensorBus b;
@@ -261,16 +288,41 @@ int main(void)
 
     memset(&b, 0, sizeof(b));
     qcom_cam_sensor_stop_stream(&ops, QCOM_CAM_REAR_MAIN);
-    assert(b.attempts == 0U && b.wr_cnt == 0U);
+    assert(b.wr_cnt == 1U && b.attempts == 1U);
+    assert(b.wrs[0].reg == 0x0100U && b.wrs[0].val == 0x0000U && b.wrs[0].nbytes == 1U);
+    assert(b.wrs[0].master == 1U && b.wrs[0].addr7 == 0x10U);
 
-    /* 4. Rear OV64B40 stays gated: no S5KJN1/OV32D40 writes at all. */
+    /* 4. Rear OV64B40: init(1810)+mode5(186) tables, exposure/gain, stream-on. */
     memset(&b, 0, sizeof(b));
-    ok = 99U; ferr = 99U;
-    assert(qcom_cam_sensor_start_stream(&ops, QCOM_CAM_REAR_MAIN, &ok, &ferr) == 0xDEAD1001U);
-    assert(ok == 0U && ferr == 0U && b.attempts == 0U && b.wr_cnt == 0U);
-    assert(qcom_cam_sensor_set_exposure(&ops, QCOM_CAM_REAR_MAIN, 100U) == 0xDEAD1001U);
-    assert(qcom_cam_sensor_set_gain(&ops, QCOM_CAM_REAR_MAIN, 0x100U) == 0xDEAD1001U);
-    assert(b.attempts == 0U && b.wr_cnt == 0U);
+    ok = 0U; ferr = 99U;
+    assert(qcom_cam_sensor_start_stream(&ops, QCOM_CAM_REAR_MAIN, &ok, &ferr) == 0U);
+    assert(ok == rinit_n + rmode_n && ferr == 0U);
+    assert(b.wr_cnt == rinit_n + rmode_n + 3U + 2U + 1U && b.attempts == b.wr_cnt);
+    assert(b.udelay_total == 5000U && b.udelay_calls == 1U && b.msleep_total == 0U);
+    assert(b.wrs[0].reg == 0x0103U && b.wrs[0].val == 1U && b.wrs[0].udelay_after == 5000U);
+    const WrRec *tail = &b.wrs[b.wr_cnt - 6U];
+    assert(tail[0].reg == 0x3500U && tail[0].val == 0x00U && tail[0].nbytes == 1U);
+    assert(tail[1].reg == 0x3501U && tail[1].val == 0x09U && tail[1].nbytes == 1U);
+    assert(tail[2].reg == 0x3502U && tail[2].val == 0x64U && tail[2].nbytes == 1U);
+    assert(tail[3].reg == 0x3508U && tail[3].val == 0x08U && tail[3].nbytes == 1U);
+    assert(tail[4].reg == 0x3509U && tail[4].val == 0x00U && tail[4].nbytes == 1U);
+    assert(tail[5].reg == 0x0100U && tail[5].val == 0x01U && tail[5].nbytes == 1U);
+    for (uint32_t i = 0U; i < b.wr_cnt; i++) {
+        assert(b.wrs[i].region == QCOM_CAM_REG_CCI0 && b.wrs[i].master == 1U &&
+               b.wrs[i].addr7 == 0x10U);
+    }
+
+    /* 4b. Rear OV64B40 AE registers + clamps (CIT 4..2484, gain split high/low). */
+    memset(&b, 0, sizeof(b));
+    assert(qcom_cam_sensor_set_exposure(&ops, QCOM_CAM_REAR_MAIN, 0U) == 0U);
+    assert(b.wrs[0].reg == 0x3500U && b.wrs[0].val == 0U &&
+           b.wrs[1].reg == 0x3501U && b.wrs[1].val == 0U &&
+           b.wrs[2].reg == 0x3502U && b.wrs[2].val == 4U);
+    assert(qcom_cam_sensor_set_exposure(&ops, QCOM_CAM_REAR_MAIN, 0xFFFFFFU) == 0U);
+    assert(b.wrs[3].val == 0x00U && b.wrs[4].val == 0x09U && b.wrs[5].val == 0xB4U); /* 2484 */
+    assert(qcom_cam_sensor_set_gain(&ops, QCOM_CAM_REAR_MAIN, 0x1234U) == 0U);
+    assert(b.wrs[6].reg == 0x3508U && b.wrs[6].val == 0x12U &&
+           b.wrs[7].reg == 0x3509U && b.wrs[7].val == 0x34U);
 
     /* 5. Unrecoverable NACK aborts the init table without reaching mode/stream-on. */
     memset(&b, 0, sizeof(b));

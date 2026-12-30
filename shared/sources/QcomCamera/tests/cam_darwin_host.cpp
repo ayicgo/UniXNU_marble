@@ -19,6 +19,8 @@ struct IOLock {
 
 task_t kernel_task = reinterpret_cast<task_t>(1);
 
+void IOLog(const char *fmt, ...) { (void)fmt; }
+
 static int gLockAllocs = 0;
 static int gLockFrees = 0;
 static int gSmmuLockCnt = 0;
@@ -208,6 +210,7 @@ public:
         if (length) *length = bytes_;
         return pa_;
     }
+    void *getBytesNoCopy() override { return buf_; }
     IOMemoryMap *createMappingInTask(task_t, uint64_t, IOOptionBits) override {
         return new FakeMap(buf_);
     }
@@ -245,6 +248,55 @@ kern_return_t thread_wakeup_thread(event_t, thread_t) { return 0; }
 wait_result_t thread_block(thread_continue_t) { return 0; }
 thread_t current_thread(void) { return reinterpret_cast<thread_t>(1); }
 
+#include "MarbleAppsSmmu.h"
+#include "QcomIrisMmu.h"
+
+extern "C" int marble_apps_smmu_pick(const struct marble_apps_smmu_io *, const uint16_t *,
+                                     const uint16_t *, unsigned count,
+                                     struct marble_apps_smmu_domain *out)
+{
+    assert(out != nullptr && count >= 1u);
+    memset(out, 0, sizeof(*out));
+    out->bank = 8u; out->asid = 3u; out->id0 = 0x4C017E69u; out->id1 = 0x60000046u;
+    out->id2 = 0x00005111u; /* OAS code 1 = 36-bit */
+    return 0;
+}
+extern "C" int marble_apps_smmu_route(const struct marble_apps_smmu_io *, struct marble_apps_smmu_domain *d)
+{
+    d->routed = true;
+    return 0;
+}
+extern "C" void marble_apps_smmu_unroute(const struct marble_apps_smmu_io *, struct marble_apps_smmu_domain *d)
+{
+    d->routed = false;
+}
+extern "C" int qcom_iris_mmu_prepare(struct qcom_iris_mmu *mmu, const struct qcom_iris_mmu_memory *mem,
+                                     const ArmSmmu4KTablePages *, const ArmSmmu4KLiveVisibility *, unsigned)
+{
+    memset(mmu, 0, sizeof(*mmu));
+    if (mem) mmu->memory = *mem;
+    return 0;
+}
+extern "C" int qcom_iris_mmu_program(struct qcom_iris_mmu *mmu, const ArmSmmu4KIo *, unsigned bank,
+                                     unsigned asid, unsigned)
+{
+    mmu->bank = bank; mmu->context.asid = asid; mmu->programmed = true;
+    return 0;
+}
+extern "C" int qcom_iris_mmu_map(struct qcom_iris_mmu *mmu, const struct qcom_iris_segment *segs,
+                                 size_t count, uint32_t align, uint32_t *out_iova)
+{
+    (void)mmu; (void)align;
+    static uint32_t nextIova = QCOM_IRIS_IOVA_BASE;
+    if (!segs || count == 0u || !out_iova) return -1;
+    *out_iova = nextIova;
+    nextIova += 0x02000000u;
+    return 0;
+}
+extern "C" int qcom_iris_mmu_unmap(struct qcom_iris_mmu *, uint32_t, uint64_t) { return 0; }
+extern "C" int qcom_iris_mmu_disable(struct qcom_iris_mmu *mmu) { mmu->programmed = false; return 0; }
+extern "C" void qcom_iris_mmu_free(struct qcom_iris_mmu *mmu) { (void)mmu; }
+
 extern "C" bool sm8550_apps_smmu_lock(void) { gSmmuLockCnt++; return true; }
 extern "C" void sm8550_apps_smmu_unlock(void) { gSmmuUnlockCnt++; }
 extern "C" int armcpu_spi_attach(uint32_t intid, bool edge, void (*handler)(void *), void *ctx,
@@ -279,15 +331,12 @@ int main()
 
     /* Start rear camera (idx=0) */
     const int preStartLocks = gSmmuLockCnt;
-    assert(preStartLocks == gSmmuUnlockCnt && preStartLocks > 0);
+    assert(preStartLocks == gSmmuUnlockCnt);
     assert(*regWord(SM8550_CAM_PA_APPS_RSC, 0x0D00u) == 0u); /* RSC_DRV_IRQ_ENABLE untouched */
     assert(qcom_camera_start(0u) == 0);
-    assert(gSmmuLockCnt == preStartLocks + 2 && gSmmuUnlockCnt == preStartLocks + 2);
-    assert(*regWord(SM8550_CAM_PA_APPS_SMMU, 0x0800u + 4u * 102u) == 0x80000800u);
-    assert(*regWord(SM8550_CAM_PA_APPS_SMMU, 0x0800u + 4u * 101u) == 0x80000820u);
-    assert(*regWord(SM8550_CAM_PA_APPS_SMMU, 0x0800u + 4u * 9u) == 0u);
+    assert(gSmmuLockCnt == preStartLocks + 1 && gSmmuUnlockCnt == preStartLocks + 1);
     qcom_camera_get_info(&info);
-    assert(info.rear_streaming == 1u && info.sensors_awake == 1u && info.smmu_cb == 69u);
+    assert(info.rear_streaming == 1u && info.sensors_awake == 1u && info.smmu_cb == 8u);
 
     /* Copy before frame arrives fails with -2 */
     uint8_t nv12[64u * 48u * 3u / 2u]{};

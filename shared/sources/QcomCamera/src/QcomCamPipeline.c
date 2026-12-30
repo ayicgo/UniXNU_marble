@@ -63,7 +63,7 @@ int qcom_cam_pipeline_attach_dma(QcomCamPipeline *p, uint32_t idx,
     const QcomCamSensorDesc *d = qcom_cam_sensor_desc(p->streams[idx].sensor_id);
     if (!d || bytes < d->raw_bytes) return -2;
     if (!pa0 || !pa1 || (pa0 & 0xFFULL) || (pa1 & 0xFFULL) ||
-        pa0 + d->raw_bytes > VFE780_MAX_PA || pa1 + d->raw_bytes > VFE780_MAX_PA) {
+        pa0 + d->raw_bytes > VFE680_MAX_PA || pa1 + d->raw_bytes > VFE680_MAX_PA) {
         return -3;
     }
     if (shared && p->shared_dma_owner != 0U && p->shared_dma_owner != (idx + 1U)) {
@@ -88,16 +88,17 @@ int qcom_cam_pipeline_start(QcomCamPipeline *p, uint32_t idx)
     if (!s->dma_pa[0] || !s->dma_pa[1] || s->dma_bytes < d->raw_bytes) return -3;
     if (__atomic_exchange_n(&s->streaming, 1, __ATOMIC_ACQ_REL) != 0) return 0;
 #ifdef QCOM_CAM_SOC_SM7475
-    /* marble rear OV64B40 sensor tables are not ported yet; allow front S5K3P9
-     * on Titan 680 (CSIPHY v2.1.3 + CSID_LITE1 680 + VFE_LITE1 680). */
-    if (s->sensor_id != QCOM_CAM_FRONT) {
-        __atomic_store_n(&s->streaming, 0, __ATOMIC_RELEASE);
-        return -100;
-    }
+    /* marble: rear S5KJN1 (CSIPHY2/CSID_LITE0/VFE_LITE0) and front S5K3P9
+     * (CSIPHY3/CSID_LITE1/VFE_LITE1) both run on Titan 680. */
 #endif
 
     if (!p->sensors_awake) qcom_cam_pipeline_wake(p);
 
+    #if defined(QCOM_CAM_SOC_SM7475)
+    /* marble/Titan 680: Darwin maps both ping-pong buffers into a dedicated
+     * APPS SMMU stage-1 context bank (32-bit IOVA) before attach_dma. */
+    if (p->smmu_cb == 0xFFFFFFFFU) p->smmu_cb = 0xFFFFFFF0U;
+#else
     if (p->smmu_cb == 0xFFFFFFFFU) {
         uint32_t cb = 0xFFFFFFFFU;
         if (qcom_cam_smmu_ensure_bypass_range(&p->ops, s->dma_pa[0], s->dma_bytes, &cb) != 0 ||
@@ -108,17 +109,22 @@ int qcom_cam_pipeline_start(QcomCamPipeline *p, uint32_t idx)
         p->smmu_cb = cb;
         p->bringup.smmu_cb = cb;
     }
+#endif
 
     s->active_buf    = 0U;
     s->ready_buf     = 0U;
     s->hw_frames     = 0U;
     s->sensor_wr_ok  = 0U;
     s->sensor_wr_err = 0U;
+    s->top_irq_or = 0U;
+    s->rx_irq_or = 0U;
+    s->rdi_irq_or = 0U;
+    s->bd_irq_or = 0U;
     __atomic_store_n(&s->rst_done, 0, __ATOMIC_RELEASE);
 
     /* 1. CSIPHY */
-    qcom_cam_csiphy_enable(&p->ops, d->csiphy_region, d->csi_lanes, d->lane_pos,
-                           d->link_freq_hz, CSIPHY_SM8550_DEFAULT_TIMER);
+    qcom_cam_csiphy_enable_type(&p->ops, d->csiphy_region, d->csi_lanes, d->lane_pos,
+                                d->link_freq_hz, CSIPHY_SM8550_DEFAULT_TIMER, d->phy_type);
 
     /* 2. CSID_LITE reset + RDI0/RX config */
     (void)qcom_cam_csid_reset(&p->ops, d->csid_region, 0U, &s->rst_done, &s->csid_ver);
@@ -126,6 +132,7 @@ int qcom_cam_pipeline_start(QcomCamPipeline *p, uint32_t idx)
         .csiphy_id   = d->csiphy_id,
         .lane_cnt    = d->csi_lanes,
         .lane_assign = d->lane_assign,
+        .lane_type   = d->phy_type,
         .rdi         = 0U,
         .vc          = 0U,
         .data_type   = CSID780_DT_RAW10,
@@ -134,7 +141,7 @@ int qcom_cam_pipeline_start(QcomCamPipeline *p, uint32_t idx)
 
     /* 3. VFE_LITE RDI0 WM0 DMA start & latch buffer 0 */
     if (qcom_cam_vfe_wm_start(&p->ops, d->vfe_region, 0U, s->dma_pa[0],
-                              d->raw_stride, d->raw_height) != 0) {
+                              d->raw_stride, d->raw_width, d->raw_height) != 0) {
         qcom_cam_csid_stop(&p->ops, d->csid_region, 0U);
         qcom_cam_csiphy_disable(&p->ops, d->csiphy_region);
         __atomic_store_n(&s->streaming, 0, __ATOMIC_RELEASE);
@@ -201,6 +208,10 @@ int qcom_cam_pipeline_isr(QcomCamPipeline *p, uint32_t idx, int *out_frame_ready
     if (!qcom_cam_csid_handle_irq(&p->ops, d->csid_region, 0U, &ev)) return 0;
 
     s->isr_count++;
+    s->top_irq_or |= ev.top_status;
+    s->rx_irq_or  |= ev.rx_status;
+    s->rdi_irq_or |= ev.rdi_status;
+    s->bd_irq_or  |= ev.buf_done_status;
     if (ev.rx_status)  s->rx_irq_last  = ev.rx_status;
     if (ev.rdi_status) s->rdi_irq_last = ev.rdi_status;
     if (ev.reset_done) __atomic_store_n(&s->rst_done, 1, __ATOMIC_RELEASE);

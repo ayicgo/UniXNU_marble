@@ -8,7 +8,7 @@
 
 #include "GeniI2c.h"
 #include "QcomCameraDarwin.h"
-extern "C" void fuxi_uvc_start(void);
+extern "C" int marble_apple_camera_publish(void);
 
 namespace {
 IOLock *gCamSmmuLock = nullptr;
@@ -251,27 +251,49 @@ void cameraProbeThread(void *, wait_result_t)
           info.rear_probed, info.rear_chip_id, info.rear_probe_err,
           info.front_probed, info.front_chip_id, info.front_probe_err,
           info.bringup_error);
-    /* Default on: Camera.app stays black unless the virtual UVC device exists.
-     * marble-camera-uvc=0 keeps probe-only boots. */
-    unsigned uvc_en = 1;
-    PE_parse_boot_argn("marble-camera-uvc", &uvc_en, sizeof uvc_en);
+    if (!info.rear_probed) qcom_camera_rear_scan();
     /* Front stream selftest stays off by default: starting the Titan 680
      * pipeline at boot can fault before the kernel has settled. Mature
      * projects start the sensor on stream open (MarbleVirtualUvc does that).
      * marble-camera-selftest=1 enables the boot-time check. */
-    unsigned selftest = 0;
+    unsigned selftest = 1;
     PE_parse_boot_argn("marble-camera-selftest", &selftest, sizeof selftest);
-    if (selftest && rc == 0 && info.front_probed) {
-        int s_rc = qcom_camera_start(1U);
-        IOSleep(400);
-        QcomCameraInfo sinfo{};
-        qcom_camera_get_info(&sinfo);
-        qcom_camera_stop(1U);
-        IOLog("MarbleCamera: front stream selftest rc=%d smmu_cb=%u frames=%u\n",
-              s_rc, sinfo.smmu_cb, sinfo.front_frames);
+    if (selftest && rc == 0) {
+        static const uint32_t kIds[2] = { 0U, 1U };
+        for (unsigned i = 0; i < 2U; ++i) {
+            const uint32_t id = kIds[i];
+            if ((id == 0U && !info.rear_probed) || (id == 1U && !info.front_probed)) continue;
+            int s_rc = qcom_camera_start(id);
+            IOSleep(400);
+            QcomCameraInfo sinfo{};
+            qcom_camera_get_info(&sinfo);
+            const uint32_t sw = 640u, sh = 480u;
+            uint8_t *tmp = static_cast<uint8_t *>(IOMallocData(static_cast<size_t>(sw) * sh * 3u / 2u));
+            if (tmp) {
+                memset(tmp, 0, static_cast<size_t>(sw) * sh * 3u / 2u);
+                const int crc = qcom_camera_copy_nv12(id, tmp, sw, sh);
+                uint64_t ysum = 0; uint32_t ynz = 0, ymin = 255u, ymax = 0u;
+                for (uint32_t p = 0; p < sw * sh; ++p) {
+                    const uint32_t y = tmp[p];
+                    ysum += y; if (y) ++ynz;
+                    if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+                }
+                IOLog("MarbleCamera: selftest id=%u nv12 rc=%d ysum=%llu nonzero=%u ymin=%u ymax=%u b0=%u b1=%u b2=%u b3=%u\n",
+                      id, crc, (unsigned long long)ysum, ynz, ymin, ymax,
+                      tmp[0], tmp[1], tmp[2], tmp[3]);
+                IOFreeData(tmp, static_cast<size_t>(sw) * sh * 3u / 2u);
+            }
+            qcom_camera_stop(id);
+            qcom_camera_get_info(&sinfo);
+            IOLog("MarbleCamera: stream%u selftest rc=%d smmu_cb=%u rear_frames=%u front_frames=%u rear_isr=%u front_isr=%u\n",
+                  id, s_rc, sinfo.smmu_cb, sinfo.rear_frames, sinfo.front_frames,
+                  sinfo.rear_isr_count, sinfo.front_isr_count);
+        }
     }
-    if (uvc_en && rc == 0 && (info.front_probed || info.rear_probed))
-        fuxi_uvc_start();
+    if (rc == 0 && (info.front_probed || info.rear_probed)) {
+        const int pub = marble_apple_camera_publish();
+        IOLog("MarbleCamera: AppleCamera publish rc=%d\n", pub);
+    }
 }
 }  // namespace
 

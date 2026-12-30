@@ -38,6 +38,10 @@ typedef struct QcomCamStreamState {
     uint32_t         isr_count;
     uint32_t         rx_irq_last;
     uint32_t         rdi_irq_last;
+    uint32_t         top_irq_or;
+    uint32_t         rx_irq_or;
+    uint32_t         rdi_irq_or;
+    uint32_t         bd_irq_or;
     uint32_t         csid_ver;
     uint32_t         sensor_wr_ok;
     uint32_t         sensor_wr_err;

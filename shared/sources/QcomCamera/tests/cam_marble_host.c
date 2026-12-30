@@ -13,7 +13,7 @@ typedef struct {
 } WriteRec;
 
 typedef struct {
-    WriteRec wr[8192];
+    WriteRec wr[32768];
     uint32_t wr_count;
     uint32_t rsc_irq_status;
     uint32_t rsc_irq_countdown[3];
@@ -87,7 +87,10 @@ static uint32_t fake_rd(void *ctx, uint32_t region, uint32_t off)
         return 1U;
     }
     if (region == QCOM_CAM_REG_CCI0 || region == QCOM_CAM_REG_CCI1) {
-        if (off == CCI2_IRQ_STATUS_0) return CCI2_IRQ_RST_DONE_ACK;
+        if (off == CCI2_IRQ_STATUS_0) {
+            return CCI2_IRQ_RST_DONE_ACK | CCI2_IRQ_M0_RD_DONE | CCI2_IRQ_M0_Q0_REPORT |
+                   CCI2_IRQ_M1_RD_DONE | CCI2_IRQ_M1_Q0_REPORT;
+        }
         if (off == CCI2_HW_VERSION) return 0x00020000U;
         return 0U;
     }
@@ -166,10 +169,10 @@ int main(void)
     /* 1. Compile-time register map must match marble DTS + camcc-sm8450/sm8475. */
     assert(SM8550_CAM_PA_CSID_LITE0 == 0x0ACC6000ULL);
     assert(SM8550_CAM_PA_CSID_LITE1 == 0x0ACCA000ULL);
-    assert(SM8550_CAM_PA_VFE_LITE0  == 0x0ACC7000ULL);
-    assert(SM8550_CAM_PA_VFE_LITE1  == 0x0ACCB000ULL);
+    assert(SM8550_CAM_PA_VFE_LITE0  == 0x0ACC6000ULL);
+    assert(SM8550_CAM_PA_VFE_LITE1  == 0x0ACCA000ULL);
     assert(SM8550_CAM_SZ_CSID_LITE  == 0x00000A00U);
-    assert(SM8550_CAM_SZ_VFE_LITE   == 0x00002000U);
+    assert(SM8550_CAM_SZ_VFE_LITE   == 0x00002800U);
     assert(SM8550_CAM_PA_CSIPHY2    == 0x0ACE8000ULL);
     assert(SM8550_CAM_SPI_CSID_LITE0 == 468U);
     assert(SM8550_CAM_SPI_CSID_LITE1 == 359U);
@@ -190,8 +193,10 @@ int main(void)
     const QcomCamSensorDesc *front = qcom_cam_sensor_desc(QCOM_CAM_FRONT);
     assert(rear && front);
     assert(rear->cci_idx == 0U && rear->cci_region == QCOM_CAM_REG_CCI0 && rear->cci_master == 1);
-    assert(rear->i2c_addr7 == 0x36U && rear->csiphy_id == 2 && rear->csiphy_region == QCOM_CAM_REG_CSIPHY2);
+    assert(rear->i2c_addr7 == 0x10U && rear->csiphy_id == 2 && rear->csiphy_region == QCOM_CAM_REG_CSIPHY2);
     assert(rear->reset_gpio == 126U);
+    assert(rear->csi_lanes == 3U && rear->lane_assign == 0x0210U && rear->phy_type == 1U);
+    assert(rear->raw_width == 1920U && rear->raw_height == 1080U && rear->raw_stride == 2400U);
     assert(rear->chip_id_reg == 0x300AU && rear->chip_id_reg_bytes == 2U &&
            rear->chip_id_val_bytes == 3U && rear->expected_chip_id == 0x566442U);
     assert(rear->csid_spi == 468U && rear->vfe_spi == 469U && rear->csiphy_spi == 479U);
@@ -216,15 +221,20 @@ int main(void)
     ops.udelay = fake_udelay;
     ops.msleep = fake_msleep;
 
-    /* Rear OV64B40 tables stay gated: no S5KJN1/OV32D40 writes may reach hardware.
-     * Front S5K3P9 init/mode/stream tables are covered by cam_marble_sensor_host. */
-    uint32_t ok = 1, err = 1;
-    assert(qcom_cam_sensor_start_stream(&ops, QCOM_CAM_REAR_MAIN, &ok, &err) == 0xDEAD1001U);
-    assert(ok == 0U && err == 0U && fake.wr_count == 0U);
-    assert(qcom_cam_sensor_set_exposure(&ops, QCOM_CAM_REAR_MAIN, 100U) == 0xDEAD1001U);
-    assert(qcom_cam_sensor_set_gain(&ops, QCOM_CAM_REAR_MAIN, 0x100U) == 0xDEAD1001U);
+    /* Rear OV64B40 official init(1810)+mode5(186)+stream-on(0x0100=1), exposure
+     * 0x3500..2 and gain 0x3508/9 all go out over CCI0 M1 addr 0x10. */
+    uint32_t ok = 0U, err = 1U;
+    assert(qcom_cam_sensor_start_stream(&ops, QCOM_CAM_REAR_MAIN, &ok, &err) == 0U);
+    assert(ok == 1996U && err == 0U);
+    uint32_t cc = fake.wr_count;
+    assert(qcom_cam_sensor_set_exposure(&ops, QCOM_CAM_REAR_MAIN, 2404U) == 0U);
+    assert(fake.wr_count > cc);
+    cc = fake.wr_count;
+    assert(qcom_cam_sensor_set_gain(&ops, QCOM_CAM_REAR_MAIN, 0x0800U) == 0U);
+    assert(fake.wr_count > cc);
+    cc = fake.wr_count;
     qcom_cam_sensor_stop_stream(&ops, QCOM_CAM_REAR_MAIN);
-    assert(fake.wr_count == 0U);
+    assert(fake.wr_count > cc);
 
     /* 3. CCI init sets SCL stretch bit and 37.5 MHz fast timing. */
     assert(qcom_cam_cci_reset_init(&ops, QCOM_CAM_REG_CCI0, 1, QCOM_CAM_CCI_FAST) == 1);
@@ -307,7 +317,8 @@ int main(void)
     assert(count_wr(&fake, QCOM_CAM_REG_CAMCC, CAMCC_MCLK4_CBCR) == 0U);
     assert(find_wr(&fake, QCOM_CAM_REG_TLMM, 126U * 0x1000U + 4U)->val == 0U);
 
-    /* 5. Pipeline start refuses marble streaming before touching Titan780 registers. */
+    /* 5. Marble pipeline start: CSIPHY2 C-PHY 3-phase, CSID0 lane_type=CPHY,
+     * VFE_LITE0 32-bit IOVA WM start, then OV64B40 stream-on. */
     QcomCamPipeline pipe;
     qcom_cam_pipeline_init(&pipe, &ops);
     pipe.powered_up = 1U;
@@ -318,9 +329,20 @@ int main(void)
     assert(qcom_cam_pipeline_attach_dma(&pipe, 0U, buf0, 0x10000000ULL, buf1, 0x11000000ULL,
                                         (uint32_t)sizeof(buf0), 1) == 0);
     memset(&pipe_fake, 0, sizeof(pipe_fake));
-    assert(qcom_cam_pipeline_start(&pipe, 0U) == -100);
-    assert(pipe.streams[0].streaming == 0U);
-    assert(pipe_fake.wr_count == 0U);
+    assert(qcom_cam_pipeline_start(&pipe, 0U) == 0);
+    assert(pipe.streams[0].streaming == 1U);
+    assert(pipe_fake.wr_count > 0U);
+    int saw_lane = 0, saw_cphy_exit = 0, saw_rx_cfg0 = 0, saw_vfe_addr = 0;
+    for (uint32_t i = 0; i < pipe_fake.wr_count; i++) {
+        const WriteRec *w = &pipe_fake.wr[i];
+        if (w->region == QCOM_CAM_REG_CSIPHY2 && w->off == 0x1014U && w->val == 0x2AU) saw_lane = 1;
+        if (w->region == QCOM_CAM_REG_CSIPHY2 && w->off == 0x1000U && w->val == 0x0EU) saw_cphy_exit = 1;
+        if (w->region == QCOM_CAM_REG_CSID_LITE0 && w->off == CSID780_RX_CFG0 &&
+            w->val == (2U | (0x0210U << 4) | (3U << 20) | (1U << 24))) saw_rx_cfg0 = 1;
+        if (w->region == QCOM_CAM_REG_VFE_LITE0 && w->off == VFE680_BUS_WM_IMAGE_ADDR(0U) &&
+            w->val == 0x10000000U) saw_vfe_addr = 1;
+    }
+    assert(saw_lane && saw_cphy_exit && saw_rx_cfg0 && saw_vfe_addr);
 
     printf("PASS cam_marble_host\n");
     return 0;

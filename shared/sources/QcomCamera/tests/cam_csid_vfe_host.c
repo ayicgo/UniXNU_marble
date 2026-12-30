@@ -7,7 +7,7 @@
 
 typedef struct {
     uint32_t csid_top_st, csid_rx_st, csid_bd_st, csid_rdi_st;
-    uint32_t csid_rx_cfg0, csid_rdi_cfg0, csid_rdi_ctrl, csid_rup_aup;
+    uint32_t csid_rx_cfg0, csid_cap_ctrl, csid_rdi_cfg0, csid_rdi_ctrl, csid_rup_aup;
     uint32_t vfe_addr, vfe_incr, vfe_cfg;
     uint32_t smmu_scr0, smmu_idr0, smmu_idr1, smmu_idr2;
     uint32_t smmu_smr[128], smmu_s2cr[128];
@@ -59,13 +59,14 @@ static void cv_wr(void *ctx, uint32_t region, uint32_t off, uint32_t val)
         if (off == CSID780_BUF_DONE_IRQ_CLEAR) f->csid_bd_st &= ~val;
         if (off == CSID780_RDI_IRQ_CLEAR(0U)) f->csid_rdi_st &= ~val;
         if (off == CSID780_RX_CFG0) f->csid_rx_cfg0 = val;
+        if (off == CSID780_RX_CAPTURE_CTRL) f->csid_cap_ctrl = val;
         if (off == CSID780_RDI_CFG0(0U)) f->csid_rdi_cfg0 = val;
         if (off == CSID780_RDI_CTRL(0U)) f->csid_rdi_ctrl = val;
         if (off == CSID780_RUP_AUP_CMD) f->csid_rup_aup = val;
     } else if (region == QCOM_CAM_REG_VFE_LITE0) {
-        if (off == VFE780_BUS_WM_IMAGE_ADDR(0U)) f->vfe_addr = val;
-        if (off == VFE780_BUS_WM_FRAME_INCR(0U)) f->vfe_incr = val;
-        if (off == VFE780_BUS_WM_CFG(0U)) f->vfe_cfg = val;
+        if (off == VFE680_BUS_WM_IMAGE_ADDR(0U)) f->vfe_addr = val;
+        if (off == VFE680_BUS_WM_FRAME_INCR(0U)) f->vfe_incr = val;
+        if (off == VFE680_BUS_WM_CFG(0U)) f->vfe_cfg = val;
     } else if (region == QCOM_CAM_REG_APPS_SMMU) {
         if (off >= 0x0800U && off < 0x0A00U) {
             f->smmu_smr[(off - 0x0800U) / 4U] = val;
@@ -127,12 +128,24 @@ int main(void)
     assert(qcom_cam_csid_reset(&ops, QCOM_CAM_REG_CSID_LITE0, 0U, NULL, &ver) == 0);
     assert(ver == 0x07080000U);
 
-    const QcomCamCsidConfig ccfg = { 3U, 4U, 0x3210U, 0U, 0U, CSID780_DT_RAW10 };
+    const QcomCamCsidConfig ccfg = { 3U, 4U, 0x3210U, 0U, 0U, 0U, CSID780_DT_RAW10 };
     qcom_cam_csid_configure_stream(&ops, QCOM_CAM_REG_CSID_LITE0, &ccfg, 1);
     assert(f.csid_rx_cfg0 == (3U | (0x3210U << 4) | (4U << 20)));
     assert((f.csid_rdi_cfg0 & CSID780_RDI_CFG0_EN) != 0U);
     assert(((f.csid_rdi_cfg0 >> 16) & 0x3FU) == CSID780_DT_RAW10);
     assert(f.csid_rdi_ctrl == CSID780_RDI_CTRL_START);
+    assert(f.csid_cap_ctrl == (CSID780_CAP_LONG_PKT_EN |
+                               (CSID780_DT_RAW10 << CSID780_CAP_LONG_PKT_DT_SHIFT)));
+
+    /* C-PHY 3-trio: RX_CFG0 lane_type=bit24, lane_cnt=3, lane_assign=0x0210;
+     * capture_ctrl additionally enables C-PHY packet capture (bit2 + DT). */
+    const QcomCamCsidConfig ccfg_cphy = { 2U, 3U, 0x0210U, CSID780_LANE_TYPE_CPHY,
+                                          0U, 0U, CSID780_DT_RAW10 };
+    qcom_cam_csid_configure_stream(&ops, QCOM_CAM_REG_CSID_LITE0, &ccfg_cphy, 1);
+    assert(f.csid_rx_cfg0 == (2U | (0x0210U << 4) | (3U << 20) | (1U << 24)));
+    assert(f.csid_cap_ctrl == (CSID780_CAP_LONG_PKT_EN | CSID780_CAP_CPHY_PKT_EN |
+                               (CSID780_DT_RAW10 << CSID780_CAP_LONG_PKT_DT_SHIFT) |
+                               (CSID780_DT_RAW10 << CSID780_CAP_CPHY_PKT_DT_SHIFT)));
 
     qcom_cam_csid_rup_aup(&ops, QCOM_CAM_REG_CSID_LITE0, 0U);
     assert(f.csid_rup_aup == ((1U << 4) | (1U << 20)));
@@ -144,14 +157,14 @@ int main(void)
     assert(qcom_cam_csid_handle_irq(&ops, QCOM_CAM_REG_CSID_LITE0, 0U, &ev) == 1);
     assert(ev.buf_done == 1 && ev.rup_done == 1 && ev.reset_done == 0);
 
-    /* 2. VFE_LITE0 WM0 with 40-bit PA > 4 GiB */
-    const uint64_t pa40 = 0x0000000240000100ULL;
-    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, pa40, 5104U, 2296U) == 0);
-    assert(f.vfe_addr == (uint32_t)(pa40 >> 8));
-    assert(f.vfe_incr == ((5104U * 2296U) >> 8));
-    assert(f.vfe_cfg == (VFE780_WM_CFG_EN | VFE780_WM_CFG_MODE));
-    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, 0x101ULL, 5104U, 2296U) < 0); /* unaligned */
-    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, 0x0000020000000000ULL, 5104U, 2296U) < 0); /* >40-bit */
+    /* 2. VFE_LITE0 WM0: Titan 680 lite68x uses full 32-bit IOVA */
+    const uint64_t pa32 = 0x0000000024000100ULL;
+    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, pa32, 5120U, 4080U, 2296U) == 0);
+    assert(f.vfe_addr == 0x24000100U);
+    assert(f.vfe_incr == (5120U * 2296U));
+    assert(f.vfe_cfg == VFE680_WM_CFG_EN);
+    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, 0x101ULL, 5120U, 4080U, 2296U) < 0); /* unaligned */
+    assert(qcom_cam_vfe_wm_start(&ops, QCOM_CAM_REG_VFE_LITE0, 0U, 0x0000000100000000ULL, 5120U, 4080U, 2296U) < 0); /* >32-bit */
 
     /* 3. APPS SMMU SM8550-exact bypass scenarios */
     uint32_t cb = 0U;

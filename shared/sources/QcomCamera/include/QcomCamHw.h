@@ -62,10 +62,11 @@ extern "C" {
 #define SM8550_CAM_PA_CSID_LITE0     0x0ACC6000ULL
 #define SM8550_CAM_PA_CSID_LITE1     0x0ACCA000ULL
 #define SM8550_CAM_SZ_CSID_LITE      0x00000A00U
-/* SM8450/SM7475 Titan 680: vfe_lite0 @ 0xacc7000 (csid+0x1000), vfe_lite1 @ 0xaccb000 (csid+0x1000) */
-#define SM8550_CAM_PA_VFE_LITE0      0x0ACC7000ULL
-#define SM8550_CAM_PA_VFE_LITE1      0x0ACCB000ULL
-#define SM8550_CAM_SZ_VFE_LITE       0x00002000U
+/* marble DTS: vfe-lite680_110 shares the CSID base (acc6000/acca000); the
+ * VFE register block extends to +0x2800 (top/bus0/RDI0..3), not csid+0x1000. */
+#define SM8550_CAM_PA_VFE_LITE0      0x0ACC6000ULL
+#define SM8550_CAM_PA_VFE_LITE1      0x0ACCA000ULL
+#define SM8550_CAM_SZ_VFE_LITE       0x00002800U
 #else
 #define SM8550_CAM_PA_CSID_LITE0     0x0ACCA000ULL
 #define SM8550_CAM_PA_CSID_LITE1     0x0ACCE000ULL

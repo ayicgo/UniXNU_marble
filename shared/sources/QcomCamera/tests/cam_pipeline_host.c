@@ -160,7 +160,7 @@ static void fp_wr(void *ctx, uint32_t region, uint32_t off, uint32_t val)
         if (off == CSID780_RDI_IRQ_CLEAR(0U)) p->csid_rdi_st[i] &= ~val;
     } else if (region == QCOM_CAM_REG_VFE_LITE0 || region == QCOM_CAM_REG_VFE_LITE1) {
         uint32_t i = (region == QCOM_CAM_REG_VFE_LITE1) ? 1U : 0U;
-        if (off == VFE780_BUS_WM_IMAGE_ADDR(0U)) {
+        if (off == VFE680_BUS_WM_IMAGE_ADDR(0U)) {
             p->vfe_addr[i] = val;
             p->vfe_updates[i]++;
         }
@@ -225,12 +225,12 @@ int main(void)
     uint8_t *buf0 = (uint8_t *)calloc(1, dma_sz);
     uint8_t *buf1 = (uint8_t *)calloc(1, dma_sz);
     assert(buf0 && buf1);
-    const uint64_t pa0 = 0x0000000200000000ULL;
-    const uint64_t pa1 = 0x0000000201000000ULL;
+    const uint64_t pa0 = 0x0000000020000000ULL;
+    const uint64_t pa1 = 0x0000000021000000ULL;
 
     /* Reject unaligned / >40-bit / undersized DMA */
     assert(qcom_cam_pipeline_attach_dma(&pipe, 0U, buf0, pa0 | 0x10ULL, buf1, pa1, dma_sz, 1) == -3);
-    assert(qcom_cam_pipeline_attach_dma(&pipe, 0U, buf0, 0x0000020000000000ULL, buf1, pa1, dma_sz, 1) == -3);
+    assert(qcom_cam_pipeline_attach_dma(&pipe, 0U, buf0, 0x0000000100000000ULL, buf1, pa1, dma_sz, 1) == -3);
     assert(qcom_cam_pipeline_attach_dma(&pipe, 0U, buf0, pa0, buf1, pa1, 4096U, 1) == -2);
 
     /* Shared DMA exclusivity */
@@ -246,7 +246,7 @@ int main(void)
     assert(plat.tlmm_io[SHENG_CAM_GPIO_RST_REAR] == 2U);
     assert(pipe.smmu_cb == QCOM_CAM_SMMU_GLOBAL_BYPASS);
     assert(pipe.streams[0].streaming == 1);
-    assert(plat.vfe_addr[0] == (uint32_t)(pa0 >> 8));
+    assert(plat.vfe_addr[0] == (uint32_t)pa0);
 
     /* Copy before any frame ready must fail */
     uint8_t nv12[64U * 48U * 3U / 2U];
@@ -257,12 +257,12 @@ int main(void)
     plat.csid_bd_st[0] = CSID780_LITE_BUF_DONE_RDI(0U);
     assert(qcom_cam_pipeline_isr(&pipe, 0U, &ready) == 1 && ready == 1);
     assert(pipe.streams[0].hw_frames == 1U && pipe.streams[0].ready_buf == 0U && pipe.streams[0].active_buf == 1U);
-    assert(plat.vfe_addr[0] == (uint32_t)(pa1 >> 8));
+    assert(plat.vfe_addr[0] == (uint32_t)pa1);
 
     plat.csid_bd_st[0] = CSID780_LITE_BUF_DONE_RDI(0U);
     assert(qcom_cam_pipeline_isr(&pipe, 0U, &ready) == 1 && ready == 1);
     assert(pipe.streams[0].hw_frames == 2U && pipe.streams[0].ready_buf == 1U && pipe.streams[0].active_buf == 0U);
-    assert(plat.vfe_addr[0] == (uint32_t)(pa0 >> 8));
+    assert(plat.vfe_addr[0] == (uint32_t)pa0);
 
     /* Spurious IRQ ignored */
     assert(qcom_cam_pipeline_isr(&pipe, 0U, &ready) == 0 && ready == 0);

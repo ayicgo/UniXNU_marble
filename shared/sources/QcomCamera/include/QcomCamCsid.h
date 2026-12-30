@@ -27,6 +27,7 @@ extern "C" {
 
 #define CSID780_TOP_IRQ_STATUS        0x007CU
 #define CSID780_TOP_IRQ_RESET_DONE    (1U << 0)
+#define CSID780_TOP_IRQ_BUF_DONE      (1U << 13) /* lite680: top_buf_done_irq_mask=0x2000 */
 #define CSID780_TOP_IRQ_MASK          0x0080U
 #define CSID780_TOP_IRQ_CLEAR         0x0084U
 
@@ -45,9 +46,22 @@ extern "C" {
 #define CSID780_RDI_IRQ_RUP_DONE      (1U << 23)
 
 #define CSID780_RX_CFG0               0x0200U
+#define CSID780_RX_CFG0_LANE_TYPE_SHIFT 24U
+#define CSID780_LANE_TYPE_DPHY       0U
+#define CSID780_LANE_TYPE_CPHY       1U
 #define CSID780_RX_CFG1               0x0204U
 #define CSID780_RX_CFG1_ECC_EN        (1U << 0)
 #define CSID780_RX_CFG1_VC_MODE       (1U << 2)
+#define CSID780_RX_CFG1_MISR_EN       (1U << 6)
+#define CSID780_RX_CAPTURE_CTRL       0x0208U
+#define CSID780_CAP_LONG_PKT_EN       (1U << 0)
+#define CSID780_CAP_CPHY_PKT_EN       (1U << 2)
+#define CSID780_CAP_LONG_PKT_DT_SHIFT 4
+#define CSID780_CAP_LONG_PKT_VC_SHIFT 10
+#define CSID780_CAP_CPHY_PKT_DT_SHIFT 20
+#define CSID780_CAP_CPHY_PKT_VC_SHIFT 26
+#define CSID780_ERR_RECOVERY_CFG0     0x0514U
+#define CSID780_ERR_RECOVERY_CFG0_VAL 0x9U
 
 #define CSID780_RDI_CFG0(i)           (0x0500U + 0x100U * (i))
 #define CSID780_RDI_CTRL(i)           (0x0504U + 0x100U * (i))
@@ -68,6 +82,7 @@ typedef struct QcomCamCsidConfig {
     uint8_t  csiphy_id;
     uint8_t  lane_cnt;
     uint16_t lane_assign; /* default 0x3210 */
+    uint8_t  lane_type;   /* 0 = D-PHY, 1 = C-PHY */
     uint8_t  rdi;         /* default 0 */
     uint8_t  vc;          /* virtual channel 0..31 */
     uint8_t  data_type;   /* e.g. CSID780_DT_RAW10 (0x2B) */

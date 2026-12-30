@@ -21,7 +21,7 @@ BOOT = ROOT/'marble-boot/obj'
 STORAGE = ROOT/'marble-storage/obj'
 LATE = {'MarbleBattery', 'MarbleBootWatchdog', 'MarbleUsb', 'NativeHomeInput',
         'MarbleWifiNet', 'NativeAES', 'NativeKeyStoreEvents', 'MarbleRootDisk',
-        'IOBlockStorageDevice', 'VtParavirt', 'coachz_baseband', 'MarbleCodecDevice', 'MarbleVirtualUvc'}
+        'IOBlockStorageDevice', 'VtParavirt', 'coachz_baseband', 'MarbleCodecDevice'}
 INCLUDES = [PKG/'MarblePkg/Include', SRC/'ArmSmmu4K', SRC/'Ath12kWifi/include',
             SRC/'QcomGeniSpi', IRIS/'include', IRIS/'shim', IRIS/'kernel', CAM/'include', CAM/'kernel', LINUX]
 
@@ -64,7 +64,6 @@ def board_sources():
         yield None, CAM/'src'/(name + '.c')
     yield None, CAM/'kernel'/'QcomCameraDarwin.cpp'
     yield None, PKG/'MarbleCamera.cpp'
-    yield None, PKG/'MarbleVirtualUvc.cpp'
     yield None, PKG/'MarbleUvcBindings.S'
 
 
@@ -96,7 +95,7 @@ def compile_unit(pair, cellular, incremental=False):
         obj = k.OUT / (source.stem + '.o')
         audio_abi.assemble(source, obj)
         return obj
-    if source.is_relative_to(CAM) or source.stem in ('MarbleCamera', 'MarbleVirtualUvc'):
+    if source.is_relative_to(CAM) or source.stem == 'MarbleCamera':
         flags += ['-DQCOM_CAM_SOC_SM7475=1', '-Wno-error']
     return k.compile_source(record, source, flags, source.stem in LATE, incremental=incremental)
 

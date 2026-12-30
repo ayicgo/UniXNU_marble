@@ -1,50 +1,68 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /*
- * QcomCamVfe.c - SM8550 Titan 780 VFE_LITE (Gen3) write-master DMA & APPS SMMU bypass.
+ * QcomCamVfe.c - SM7475 Titan 680 VFE_LITE (bus ver3 / top ver4) WM DMA & APPS SMMU bypass.
  *
- * Aligns 1:1 with Linux drivers/media/platform/qcom/camss/camss-vfe-gen3.c.
+ * Register map from MiCode vendor_qcom_opensource_camera-kernel uke-v-oss:
+ *   cam_vfe_lite68x.h / cam_vfe_bus_ver3.c / cam_vfe_top_ver4.c.
+ * CSID lite680 RDI path is configured without csid_out_unpack_msb, i.e. it emits
+ * packed MIPI RAW10 (stride bytes/line) and VFE writes PLAIN_128 line-based.
  */
 #include "QcomCamVfe.h"
 
 int qcom_cam_vfe_wm_start(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm,
-                          uint64_t initial_pa, uint32_t stride, uint32_t height)
+                          uint64_t initial_pa, uint32_t stride, uint32_t width, uint32_t height)
 {
-    if (!ops || stride == 0U || height == 0U) return -1;
+    if (!ops || stride == 0U || width == 0U || height == 0U) return -1;
     const uint32_t aligned_stride = (stride + 15U) & ~15U;
     const uint64_t frame_bytes    = (uint64_t)aligned_stride * (uint64_t)height;
     if (initial_pa == 0ULL || (initial_pa & 0xFFULL) != 0ULL ||
-        initial_pa + frame_bytes > VFE780_MAX_PA) {
+        initial_pa + frame_bytes > VFE680_MAX_PA) {
         return -2;
     }
+    /* Line-based RDI RAW10 (no WM pack): width field is 16-byte units per line. */
+    const uint32_t width_units = ((width * 5U / 4U) + 15U) / 16U;
+    const uint32_t image_cfg0  = (height << 16) | (width_units & 0xFFFFU);
 
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_CGC_OVERRIDE, VFE780_WM_CGC_OVERRIDE_ALL);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_TEST_BUS_CTRL, 0U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IMAGE_ADDR(wm), (uint32_t)(initial_pa >> 8));
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_FRAME_INCR(wm), (uint32_t)(frame_bytes >> 8));
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IMAGE_CFG_0(wm), VFE780_WM_IMAGE_CFG_DEFAULT);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IMAGE_CFG_2(wm), VFE780_WM_IMAGE_CFG_DEFAULT);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_PACKER_CFG(wm), 0U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_FRAMEDROP_PER(wm), 0U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_FRAMEDROP_PAT(wm), 1U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IRQ_SUB_PER(wm), 0U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IRQ_SUB_PAT(wm), 1U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_MMU_PREF_CFG(wm), 1U);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_MMU_PREF_MAX(wm), 0xFFFFFFFFU);
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_CFG(wm), VFE780_WM_CFG_EN | VFE780_WM_CFG_MODE);
+    /* VFE top ver4: route RDI0..3 mux to the bus; clear stale bus IRQ state. */
+    ops->wr32(ops->ctx, vfe_region, VFE680_TOP_DEBUG_CFG, VFE680_TOP_DEBUG_CFG_EN);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_CGC_OVERRIDE, VFE680_WM_CGC_OVERRIDE_ALL);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_TEST_BUS_CTRL, 0U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_IRQ_CLEAR0, 0xFFFFFFFFU);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_IRQ_CLEAR1, 0xFFFFFFFFU);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_IRQ_CMD, VFE680_BUS_IRQ_CMD_CLEAR);
+
+    /* Program the WM while disabled, then enable line-based streaming. */
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_CFG(wm), 0U);
+    /* lite68x (Titan 680) non-expanded mode: image_addr/frame_incr hold the
+     * full 32-bit SMMU IOVA (no >>8, no addr_cfg register). */
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IMAGE_ADDR(wm), (uint32_t)initial_pa);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_FRAME_INCR(wm), (uint32_t)frame_bytes);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IMAGE_CFG_0(wm), image_cfg0);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IMAGE_CFG_1(wm), 0U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IMAGE_CFG_2(wm), aligned_stride);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_PACKER_CFG(wm), 0U); /* PLAIN_128, no WM pack */
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_FRAMEDROP_PER(wm), 0U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_FRAMEDROP_PAT(wm), 1U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IRQ_SUB_PER(wm), 0U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IRQ_SUB_PAT(wm), 1U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_MMU_PREF_CFG(wm), 1U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_MMU_PREF_MAX(wm), 0xFFFFFFFFU);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_DEBUG_STATUS_CFG(wm), 11U << 8);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_CFG(wm), VFE680_WM_CFG_EN);
     return 0;
 }
 
 int qcom_cam_vfe_wm_update(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm, uint64_t pa)
 {
-    if (!ops || pa == 0ULL || (pa & 0xFFULL) != 0ULL || pa >= VFE780_MAX_PA) return -1;
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_IMAGE_ADDR(wm), (uint32_t)(pa >> 8));
+    if (!ops || pa == 0ULL || (pa & 0xFFULL) != 0ULL || pa >= VFE680_MAX_PA) return -1;
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_IMAGE_ADDR(wm), (uint32_t)pa);
     return 0;
 }
 
 void qcom_cam_vfe_wm_stop(const QcomCamOps *ops, uint32_t vfe_region, uint8_t wm)
 {
     if (!ops) return;
-    ops->wr32(ops->ctx, vfe_region, VFE780_BUS_WM_CFG(wm), 0U);
+    ops->wr32(ops->ctx, vfe_region, VFE680_BUS_WM_CFG(wm), 0U);
 }
 
 static uint32_t smmu_addr_bits(uint32_t code)

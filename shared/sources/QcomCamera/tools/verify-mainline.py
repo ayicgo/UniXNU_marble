@@ -254,78 +254,34 @@ def main():
                 print(f"FAIL [s5k3p9 tables]: {name} differs from xigua reference")
                 errs += 1
 
-    # Verify CSIPHY SM8550 lane register table count (100 entries)
+    # Verify CSIPHY D-PHY lane table (84 entries) and C-PHY 3-phase tables (84 + 25)
     csiphy_c = read_text(os.path.join(ROOT, "src/QcomCamCsiphy.c"))
-    m = re.search(r"kCsiphySm8550Regs\[\d*\]\s+QCOM_CAM_RO_DATA\s*=\s*\{(.*?)\};", csiphy_c, re.S)
+    m = re.search(r"kCsiphyM16tDphyRegs\[\d*\]\s+QCOM_CAM_RO_DATA\s*=\s*\{(.*?)\};", csiphy_c, re.S)
     if not m:
-        print("FAIL [csiphy]: kCsiphySm8550Regs missing or not marked QCOM_CAM_RO_DATA")
+        print("FAIL [csiphy]: kCsiphyM16tDphyRegs missing or not marked QCOM_CAM_RO_DATA")
         errs += 1
     else:
         n_regs = len(re.findall(r"\{\s*0x[0-9A-Fa-f]+U", m.group(1)))
-        if n_regs != 100:
-            print(f"FAIL [csiphy]: kCsiphySm8550Regs has {n_regs} entries, expected 100")
+        if n_regs != 87:
+            print(f"FAIL [csiphy]: kCsiphyM16tDphyRegs has {n_regs} entries, expected 87")
             errs += 1
-
-    # Optional cross-check against local upstream Linux reference directory
-    ref_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(ROOT), "linux-cam-ref")
-    if os.path.isdir(ref_dir):
-        dtsi_path = os.path.join(ref_dir, "sm8550.dtsi")
-        camcc_path = os.path.join(ref_dir, "camcc-sm8550.c")
-        gcc_path = os.path.join(ref_dir, "gcc-sm8550.c")
-        cci_path = os.path.join(ref_dir, "i2c-qcom-cci.c")
-        if os.path.isfile(dtsi_path):
-            dtsi = read_text(dtsi_path)
-            for pattern in [
-                r"0x0ac15000\s+(?:0x)?0\s+0x1000",
-                r"0x0ac16000\s+(?:0x)?0\s+0x1000",
-                r"0x0acca000\s+(?:0x)?0\s+0x0a00",
-                r"0x0acce000\s+(?:0x)?0\s+0x0a00",
-                r"0x0accb000\s+(?:0x)?0\s+0x1800",
-                r"0x0accf000\s+(?:0x)?0\s+0x1800",
-                r"0x0acea000\s+(?:0x)?0\s+0x2000",
-                r"0x0acec000\s+(?:0x)?0\s+0x2000",
-            ]:
-                if not re.search(pattern, dtsi, re.I):
-                    print(f"FAIL [linux sm8550.dtsi]: missing pattern '{pattern}'")
-                    errs += 1
-            for needle in [
-                "GIC_SPI 605", "GIC_SPI 376", "GIC_SPI 606", "GIC_SPI 377",
-                "GIC_SPI 426", "GIC_SPI 427", "GIC_SPI 448", "GIC_SPI 122",
-                "iommus = <&apps_smmu 0x800 0x20>",
-            ]:
-                if needle.lower() not in dtsi.lower():
-                    print(f"FAIL [linux sm8550.dtsi]: missing '{needle}'")
-                    errs += 1
-        if os.path.isfile(camcc_path):
-            camcc = read_text(camcc_path)
-            for needle in ["0x14058", "0x13a2c", "0x13b5c", "0x15d20", "0x15e54", "0x15260", "0x154c0"]:
-                if needle.lower() not in camcc.lower():
-                    print(f"FAIL [linux camcc-sm8550.c]: missing '{needle}'")
-                    errs += 1
-            if "ftbl_cam_cc_csi0phytimer_clk_src" not in camcc:
-                print("FAIL [linux camcc-sm8550.c]: missing ftbl_cam_cc_csi0phytimer_clk_src")
-                errs += 1
-        if os.path.isfile(gcc_path):
-            gcc = read_text(gcc_path)
-            for needle in ["0x26000", "0x26004", "0x26010", "0x26028"]:
-                if needle.lower() not in gcc.lower():
-                    print(f"FAIL [linux gcc-sm8550.c]: missing '{needle}'")
-                    errs += 1
-        if os.path.isfile(cci_path):
-            cci_ref = read_text(cci_path)
-            for needle in ["CCI_I2C_SET_PARAM\t1", "CCI_I2C_REPORT\t\t8", "CCI_I2C_WRITE\t\t9", "CCI_I2C_READ\t\t10"]:
-                if needle not in cci_ref:
-                    print(f"FAIL [linux i2c-qcom-cci.c]: missing '{needle.strip()}'")
-                    errs += 1
-        print(f"Cross-checked against upstream Linux reference: {ref_dir}")
+    for name, count in (("kCsiphyV213CphyRegs", 84), ("kCsiphyM16tRate3420Lane0", 8),
+                        ("kCsiphyM16tRate3420Lane1", 8), ("kCsiphyM16tRate3420Lane2", 9)):
+        m2 = re.search(rf"{name}\[\d*\]\s+QCOM_CAM_RO_DATA\s*=\s*\{{(.*?)\}};", csiphy_c, re.S)
+        if not m2:
+            print(f"FAIL [csiphy]: {name} missing or not marked QCOM_CAM_RO_DATA")
+            errs += 1
+        elif len(re.findall(r"\{\s*0x[0-9A-Fa-f]+U", m2.group(1))) != count:
+            print(f"FAIL [csiphy]: {name} entry count != {count}")
+            errs += 1
 
     # Sanity-check CSID/VFE definitions exist
     if "CSID780_DT_RAW10" not in csid or csid["CSID780_DT_RAW10"] != 0x2B:
         print("FAIL [csid]: CSID780_DT_RAW10 != 0x2B")
         errs += 1
     vfe_h = read_text(os.path.join(ROOT, "include/QcomCamVfe.h"))
-    if "#define VFE780_WM_CFG_EN" not in vfe_h:
-        print("FAIL [vfe]: missing VFE780_WM_CFG_EN")
+    if "#define VFE680_WM_CFG_EN" not in vfe_h:
+        print("FAIL [vfe]: missing VFE680_WM_CFG_EN")
         errs += 1
 
     if errs:

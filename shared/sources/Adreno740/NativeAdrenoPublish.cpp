@@ -2214,3 +2214,5 @@ extern "C" bool marble_publish_haptic_ready(IOService *provider) {
     service->release();
     return ok;
 }
+
+#include "../../../package/MarbleAppleCamera.cpp"

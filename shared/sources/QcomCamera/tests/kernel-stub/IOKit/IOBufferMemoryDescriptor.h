@@ -11,6 +11,7 @@ public:
     virtual IOReturn prepare() = 0;
     virtual void complete() = 0;
     virtual addr64_t getPhysicalSegment(IOByteCount offset, IOByteCount *length, IOOptionBits options) = 0;
+    virtual void *getBytesNoCopy() = 0;
     virtual IOMemoryMap *createMappingInTask(task_t intoTask, uint64_t atAddress, IOOptionBits options) = 0;
     virtual void release() = 0;
 };

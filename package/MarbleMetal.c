@@ -621,6 +621,16 @@ int native_marble_metal_prepare(proc_t process, user_addr_t scratch)
         printf("MarbleHaptics: HAL overlay=%d/%d\n",
             marble_haptics_overlay_stage[0], marble_haptics_overlay_status[0]);
     }
+    {
+        static volatile int mediacapture_stage = 0, mediacapture_status = -1;
+        static const char source[] = "/private/var/ngpu/mediacapture";
+        static const char point[] = "/System/Library/MediaCapture";
+        native_gpu_addon_mount_flags(0, process, scratch, 0x400, source, sizeof(source),
+            point, sizeof(point), point, "/System/Library/MediaCapture/ISP.mediacapture",
+            &mediacapture_stage, &mediacapture_status);
+        printf("MarbleCam: mediacapture mount=%d/%d\n", mediacapture_stage, mediacapture_status);
+        if (mediacapture_status) return mediacapture_status;
+    }
     if (native_marble_video_start) native_marble_video_start();
     if (native_marble_camera_start) native_marble_camera_start();
     uint32_t modem = 0;
