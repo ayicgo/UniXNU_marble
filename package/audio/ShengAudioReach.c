@@ -141,6 +141,17 @@ uint32_t ar_open_playback_stream(uint8_t *out, uint32_t capacity, uint32_t port,
     return graph_open(out, capacity, port, token, &sg, &c, m, 3, l, 3);
 }
 
+uint32_t ar_open_aw_playback_stream(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token)
+{
+    static const Sg sg = {AR_SG_PLAY, PERF_LOW_LATENCY, DIR_RX, SCENARIO_PLAYBACK};
+    static const Container c = {AR_SG_PLAY, POS_STREAM};
+    static const Module m[] = {{AR_MOD_WR_SHMEM, AR_IID_PLAY_SHMEM, 0, 1}, {AR_MOD_PCM_DEC, AR_IID_PLAY_DEC, 1, 1},
+                               {AR_MOD_PCM_CNV, AR_IID_PLAY_CNV, 1, 1}, {0x10013d01u, AR_IID_AW_RX, 1, 1}};
+    static const Link l[] = {{AR_IID_PLAY_SHMEM, AR_IID_PLAY_DEC}, {AR_IID_PLAY_DEC, AR_IID_PLAY_CNV}, {AR_IID_PLAY_CNV, AR_IID_AW_RX},
+                             {AR_IID_AW_RX, AR_IID_SPEAKER_I2S}};
+    return graph_open(out, capacity, port, token, &sg, &c, m, 4, l, 4);
+}
+
 uint32_t ar_open_mic_device(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token)
 {
     static const Sg sg = {AR_SG_MIC, PERF_LOW_LATENCY, DIR_TX, SCENARIO_RECORD};

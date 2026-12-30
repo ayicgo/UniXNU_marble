@@ -270,8 +270,8 @@ def install_wallpapers(files, info):
 
 def resign_addon_binaries(files, info, pagesize):
     """Re-sign non-Apple Mach-O binaries inside runtime.gpuaddon at pagesize and update retired/added CDHashes."""
-    stock_hal = 'haptics-hal/'
-    keep_hal = 'haptics-hal/MarbleHaptics.driver/MarbleHaptics'
+    hal_prefixes = ('haptics-hal/', 'wired-hal/')
+    hal_driver = 'MarbleHaptics.driver/'
     bundle_prefix = 'addons/NativeAdrenoMetal.bundle/'
     rebuilt_skip = {
         bundle_prefix + 'NativeAdrenoMetal',
@@ -283,10 +283,41 @@ def resign_addon_binaries(files, info, pagesize):
     import tempfile
     with tempfile.TemporaryDirectory(prefix='resign-', dir=runtime) as td:
         tmp = Path(td)
+        hal_bins = [k for k in files
+                    if any(k == p + hal_driver + 'MarbleHaptics' for p in hal_prefixes)]
+        if hal_bins:
+            for key in hal_bins:
+                mode, data = files[key]
+                probe = tmp / ('old-' + Path(key).name)
+                probe.write_bytes(data)
+                probe.chmod(mode or 0o755)
+                old_info = subprocess.run(['codesign', '--display', '--verbose=4', str(probe)],
+                                          capture_output=True, text=True, check=True).stderr
+                old_hash_m = re.search(r'^CDHash=([0-9a-f]{40})$', old_info, re.M)
+                if not old_hash_m:
+                    raise RuntimeError(f'Missing codesign CDHash for {key}:\n{old_info}')
+                retired.add(bytes.fromhex(old_hash_m.group(1)))
+            from build_marble_haptics import build_driver
+            def sdk_path(name):
+                return Path(subprocess.check_output(
+                    ['xcrun', '--sdk', name, '--show-sdk-path'], text=True).strip())
+            cdhash = build_driver(tmp, sdk_path('iphoneos'), sdk_path('macosx'))
+            added.add(bytes.fromhex(cdhash))
+            fresh = tmp / 'MarbleHaptics.driver'
+            for old in list(files):
+                if old.startswith(tuple(p + hal_driver for p in hal_prefixes)):
+                    del files[old]
+            for path in fresh.rglob('*'):
+                if path.is_file():
+                    rel = str(path.relative_to(fresh))
+                    mode = 0o755 if rel == 'MarbleHaptics' else 0o644
+                    files['wired-hal/' + hal_driver + rel] = (mode, path.read_bytes())
         for key in sorted(files):
+            if key not in files:
+                continue
             if key in rebuilt_skip:
                 continue
-            if key.startswith(('haptics-hal/', 'wired-hal/')) and key != keep_hal:
+            if key.startswith(hal_prefixes):
                 continue
             mode, data = files[key]
             if len(data) < 4 or data[:4] not in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca'):
@@ -301,16 +332,6 @@ def resign_addon_binaries(files, info, pagesize):
             ps_m = re.search(r'^Page size=(\d+)$', old_info, re.M)
             if not old_hash_m or not id_m or not ps_m:
                 raise RuntimeError(f'Missing codesign metadata for {key}:\n{old_info}')
-            if key == keep_hal:
-                from build_marble_haptics import build_driver
-                def sdk_path(name):
-                    return Path(subprocess.check_output(
-                        ['xcrun', '--sdk', name, '--show-sdk-path'], text=True).strip())
-                cdhash = build_driver(tmp, sdk_path('iphoneos'), sdk_path('macosx'))
-                retired.add(bytes.fromhex(old_hash_m.group(1)))
-                added.add(bytes.fromhex(cdhash))
-                files[key] = (mode, (tmp / 'MarbleHaptics.driver/MarbleHaptics').read_bytes())
-                continue
             if int(ps_m.group(1)) == pagesize:
                 continue
             ent = subprocess.run(['codesign', '-d', '--xml', '--entitlements', '-', str(bin_path)],

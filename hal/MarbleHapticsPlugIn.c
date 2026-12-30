@@ -25,7 +25,7 @@
 enum { kPlugin = kAudioObjectPlugInObject, kActuator = 2, kStream = 3, kSpeaker = 4, kSpeakerOut = 5, kSpeakerIn = 6, kHawking = 7, kHawkingIn = 8, kSpeakerVolume = 9, kCodec = 10, kCodecIn = 11, kMicSource = 12, kSpeakerMute = 13, kPeriod = 16384 };
 // Codec belongs to the native IOAudio2 input driver on the 24B119 port.
 #if MARBLE_CELLULAR
-static const unsigned boardDevices[] = {kActuator, kSpeaker, kHawking};
+static const unsigned boardDevices[] = {kActuator, kHawking}; // Speaker is owned by IOAudio2Device.
 #else
 static const unsigned boardDevices[] = {kActuator, kSpeaker, kHawking, kCodec};
 #endif
