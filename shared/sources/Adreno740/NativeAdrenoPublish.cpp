@@ -2177,42 +2177,4 @@ extern "C" IOService *native_adreno_published_service()
 {
     return g.service;
 }
-
-// AudioToolbox/HapticServerManager observes this readiness service before it
-// starts processing queued system haptics. It lives in this late GPU-archive
-// translation unit so its vtable lands after the page-aligned GPU firmware
-// blobs and stays within the native __DATA_CONST layout budget.
-extern "C" volatile uint32_t marble_haptics_service_ready = 0;
-extern "C" volatile uint32_t marble_haptics_runtime_stats[32];
-class AHSFirmwareReadyNotifier final : public IOService {
-    OSDeclareCommonStructors(AHSFirmwareReadyNotifier,)
-public:
-    AHSFirmwareReadyNotifier();
-};
-OSDefineMetaClassWithInit(AHSFirmwareReadyNotifier,IOService,)
-OSMetaClassConstructorInit(AHSFirmwareReadyNotifier,IOService,)
-OSDefineBasicStructors(AHSFirmwareReadyNotifier,IOService)
-
-extern "C" bool marble_publish_haptic_ready(IOService *provider) {
-    if (!provider || !marble_haptics_runtime_stats[0] ||
-        __atomic_load_n(&marble_haptics_service_ready,__ATOMIC_ACQUIRE)) return false;
-    auto *service=OSTypeAlloc(AHSFirmwareReadyNotifier);
-    if (!service) return false;
-    bool ok=false;
-    if (service->init()) {
-        service->setName("AHSFirmwareReadyNotifier");
-        service->setProperty("FirmwareReadyTimestamp",mach_absolute_time(),64);
-        if (service->attach(provider)) {
-            if (service->start(provider)) {
-                service->registerService();
-                __atomic_store_n(&marble_haptics_service_ready,1,__ATOMIC_RELEASE);
-                IOLog("MarbleHaptics: AHSFirmwareReadyNotifier registered\n");
-                ok=true;
-            } else service->detach(provider);
-        }
-    }
-    service->release();
-    return ok;
-}
-
 #include "../../../package/MarbleAppleCamera.cpp"

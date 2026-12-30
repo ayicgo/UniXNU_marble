@@ -63,7 +63,8 @@ static CFDictionaryRef output_format(CFArrayRef pixels, int32_t width, int32_t h
  */
 static CFDictionaryRef sensor_format(const CFStringRef output_keys[XiguaCameraFigOutputCount],
     CFArrayRef pixels, int32_t sensor_w, int32_t sensor_h, int32_t crop_h, double fov,
-    CFStringRef name)
+    CFStringRef name, int32_t match_sensor_w, int32_t match_sensor_h, int32_t match_fes_w,
+    int32_t match_fes_h, int32_t match_max_fps, bool match_fes, bool match_sifr)
 {
     CFMutableDictionaryRef result = dictionary();
     CFMutableDictionaryRef outputs = dictionary();
@@ -84,8 +85,22 @@ static CFDictionaryRef sensor_format(const CFStringRef output_keys[XiguaCameraFi
     CFDictionarySetValue(result, CFSTR("FormatDescription"), description);
     CFDictionarySetValue(result, CFSTR("SupportedOutputs"), outputs);
     CFDictionarySetValue(result, CFSTR("VideoIsBinned"), kCFBooleanFalse);
-    if (!number(result, CFSTR("SensorWidth"), sensor_w) ||
-        !number(result, CFSTR("SensorHeight"), sensor_h) ||
+    /* Fields consumed by CMCapture's _csu_resolveFormatIndexForNamedStreamFormat() to
+     * match a FigCaptureStreamFormats entry in the D83 AVCaptureSession.plist. These are
+     * sensor-mode geometry/properties, distinct from the transport output dimensions used
+     * for FormatDescription/SupportedOutputs above. Keep them aligned with D83 plist:
+     *   Back Camera  Photo: 4224x3024, FES=false, MaxFrameRate=60, SIFR=true
+     *   Back Camera  Video-FullSensor-FES-30: 4224x3024, FES=2464x1764, MaxFrameRate=30, SIFR=true
+     *   Front Camera Photo: 4032x3024, FES=false, MaxFrameRate unconstrained, SIFR=true
+     *   Front Camera Video-FullSensor-FES-30: 4032x3024, FES=2112x1584, MaxFrameRate=30, SIFR=true */
+    if (!number(result, CFSTR("SensorWidth"), match_sensor_w) ||
+        !number(result, CFSTR("SensorHeight"), match_sensor_h) ||
+        !number(result, CFSTR("FrontEndScalerOutputWidth"), match_fes_w) ||
+        !number(result, CFSTR("FrontEndScalerOutputHeight"), match_fes_h) ||
+        !number(result, CFSTR("SensorHDRMode"), 0) ||
+        !number(result, CFSTR("QuadraBinningFactor"), 0) ||
+        !number(result, CFSTR("SIFRBinningFactor"), 1) ||
+        !number(result, CFSTR("VideoMaxFrameRate"), match_max_fps) ||
         !number(result, CFSTR("VideoMaxWidth"), sensor_w) ||
         !number(result, CFSTR("VideoMaxHeight"), crop_h) ||
         !number(result, CFSTR("SensorCropWidth"), sensor_w) ||
@@ -98,9 +113,12 @@ static CFDictionaryRef sensor_format(const CFStringRef output_keys[XiguaCameraFi
         !number(result, CFSTR("GeometricDistortionCorrectedNativeHeight"), crop_h) ||
         !number(result, CFSTR("VideoRawBitDepth"), 10) ||
         !number(result, CFSTR("VideoFieldOfView"), fov) ||
-        !number(result, CFSTR("VideoMinFrameRate"), 1) ||
-        !number(result, CFSTR("VideoMaxFrameRate"), 30))
+        !number(result, CFSTR("VideoMinFrameRate"), 1))
         goto fail;
+    CFDictionarySetValue(result, CFSTR("FES"), match_fes ? kCFBooleanTrue : kCFBooleanFalse);
+    CFDictionarySetValue(result, CFSTR("SIFREnabled"), match_sifr ? kCFBooleanTrue : kCFBooleanFalse);
+    CFDictionarySetValue(result, CFSTR("OptimizedForMidFrameSynchronization"), kCFBooleanFalse);
+    CFDictionarySetValue(result, CFSTR("SensorSigningEnabled"), kCFBooleanFalse);
     CFRelease(description);
     CFRelease(outputs);
     return result;
@@ -130,12 +148,22 @@ CFArrayRef xigua_camera_fig_create_formats(const CFStringRef output_keys[XiguaCa
     double fov = (camera_id == XiguaCameraIdFront) ? 72.0 :
         ((camera_id == XiguaCameraIdUltraWide) ? 112.0 : 68.5);
 
-    CFStringRef photo_name = (camera_id == XiguaCameraIdFront) ? CFSTR("Front Camera Photo") :
-        ((camera_id == XiguaCameraIdUltraWide) ? CFSTR("Ultra Wide Camera Photo") : CFSTR("Back Camera Photo"));
-    CFStringRef video_name = (camera_id == XiguaCameraIdFront) ? CFSTR("Front Camera Video") :
-        ((camera_id == XiguaCameraIdUltraWide) ? CFSTR("Ultra Wide Camera Video") : CFSTR("Back Camera Video"));
-    CFDictionaryRef photo = sensor_format(output_keys, pixels, sw, sh, sh, fov, photo_name);
-    CFDictionaryRef video = sensor_format(output_keys, pixels, sw, sh, video_h, fov, video_name);
+    /* Names must match AVCaptureDevices[i]->MultiStream->FigCaptureStreamFormats keys in the
+     * D83 AVCaptureSession.plist; AVCaptureDeviceFormats entries are derived from them. */
+    CFStringRef photo_name = CFSTR("Photo");
+    CFStringRef video_name = CFSTR("Video-FullSensor-FES-30");
+    const bool front = (camera_id == XiguaCameraIdFront);
+    const int32_t match_w = front ? 4032 : 4224;
+    const int32_t match_h = 3024;
+    const int32_t match_fes_w = front ? 2112 : 2464;
+    const int32_t match_fes_h = front ? 1584 : 1764;
+    CFDictionaryRef photo = sensor_format(output_keys, pixels, sw, sh, sh, fov, photo_name,
+        match_w, match_h, 0, 0, front ? 30 : 60, false, true);
+    if (photo)
+        CFDictionarySetValue((CFMutableDictionaryRef)photo,
+            CFSTR("FullBinSIFROnSecondaryCameraAllowed"), kCFBooleanTrue);
+    CFDictionaryRef video = sensor_format(output_keys, pixels, sw, sh, video_h, fov, video_name,
+        match_w, match_h, match_fes_w, match_fes_h, 30, true, true);
     const void *values[XiguaCameraFigFormatCount] = {photo, video};
     CFArrayRef result = photo && video ?
         CFArrayCreate(NULL, values, XiguaCameraFigFormatCount, &kCFTypeArrayCallBacks) : NULL;

@@ -15,8 +15,14 @@
 #include <CoreMedia/CMSync.h>
 #include <dispatch/dispatch.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <math.h>
 #include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -1984,6 +1990,18 @@ static void xigua_log_key_chars(uint32_t site, uint32_t idx, CFStringRef key)
     xigua_camera_klog(81, b);
 }
 
+static void xigua_probe_format_key(uint32_t tag, CFStringRef key)
+{
+    char kb[16] = {0};
+    if (!key || !CFStringGetCString(key, kb, sizeof(kb), kCFStringEncodingUTF8))
+        return;
+    if (strncmp(kb, "Form", 4) != 0)
+        return;
+    uint32_t v = ((uint32_t)(uint8_t)kb[0] << 24) | ((uint32_t)(uint8_t)kb[1] << 16) |
+        ((uint32_t)(uint8_t)kb[2] << 8) | (uint32_t)(uint8_t)kb[3];
+    xigua_camera_klog(tag, v);
+}
+
 static XiguaFigStatus stream_copy(XiguaFigObject object, XiguaFigString key,
     XiguaFigAllocator allocator, XiguaFigValue *out)
 {
@@ -1991,6 +2009,7 @@ static XiguaFigStatus stream_copy(XiguaFigObject object, XiguaFigString key,
     static uint32_t stream_copy_count;
     uint32_t sc = __atomic_fetch_add(&stream_copy_count, 1, __ATOMIC_RELAXED);
     if (sc < 64) xigua_log_key_chars(79, sc, (CFStringRef)key);
+    xigua_probe_format_key(56, (CFStringRef)key);
     if (key) {
         char vk[32] = {0};
         if (CFStringGetCString((CFStringRef)key, vk, sizeof(vk), kCFStringEncodingUTF8) &&
@@ -2555,6 +2574,7 @@ static XiguaFigStatus device_copy(XiguaFigObject object, XiguaFigString key,
     static uint32_t device_copy_count;
     uint32_t dc = __atomic_fetch_add(&device_copy_count, 1, __ATOMIC_RELAXED);
     if (dc < 64) xigua_log_key_chars(85, dc, (CFStringRef)key);
+    xigua_probe_format_key(57, (CFStringRef)key);
     Device *device = abi.storage(object);
     CFTypeRef value = NULL;
     if (key_is(key, CFSTR("StreamArray")))
@@ -2640,9 +2660,12 @@ static XiguaFigStatus relinquish_control(XiguaFigObject object, XiguaFigArray st
     return 0;
 }
 
+static void xigua_camera_diag_dump(void);
+
 static XiguaFigStatus device_invalidate(XiguaFigObject object)
 {
     xigua_camera_klog(97, 0);
+    xigua_camera_diag_dump();
     xigua_log_frame_offsets(0xC0);
     Device *device = abi.storage(object);
     if (device->streams) {
@@ -5154,92 +5177,152 @@ static void xigua_klog_text(uint32_t base_tag, const char *text)
     }
 }
 
+static void xigua_probe_log(const char *fmt, ...)
+{
+    char line[360];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    if (n <= 0)
+        return;
+    static uint32_t probe_tag = 12000;
+    size_t len = (size_t)n < sizeof(line) ? (size_t)n : sizeof(line) - 1;
+    uint32_t base = probe_tag;
+    probe_tag += (uint32_t)((len + 3) / 4) + 8;
+    xigua_klog_text(base, line);
+}
+
+static void xigua_probe_cf(const char *label, CFTypeRef value)
+{
+    if (!value) {
+        xigua_probe_log("probe %s=nil", label);
+        return;
+    }
+    CFTypeID tid = CFGetTypeID(value);
+    if (tid == CFStringGetTypeID()) {
+        char buf[160] = "";
+        CFStringGetCString((CFStringRef)value, buf, sizeof(buf), kCFStringEncodingUTF8);
+        xigua_probe_log("probe %s=%.140s", label, buf);
+    } else {
+        xigua_probe_log("probe %s=<type=%lu>", label, (unsigned long)tid);
+    }
+}
+
+static void xigua_probe_path(const char *label, const char *path)
+{
+    struct stat st;
+    if (stat(path, &st) == 0)
+        xigua_probe_log("probe %s ok size=%lld", label, (long long)st.st_size);
+    else
+        xigua_probe_log("probe %s err=%d path=%s", label, errno, path);
+}
+
+static void xigua_camera_runtime_probe(void)
+{
+    static int probed;
+    if (__atomic_exchange_n(&probed, 1, __ATOMIC_RELAXED))
+        return;
+    xigua_probe_log("probe start prog=%s pid=%d", getprogname(), (int)getpid());
+    static const char *const sysctls[] = {
+        "hw.model", "hw.machine", "hw.product", "hw.target",
+        "kern.osproductversion", "kern.osversion",
+    };
+    for (unsigned i = 0; i < sizeof(sysctls) / sizeof(sysctls[0]); ++i) {
+        char val[96] = "";
+        size_t len = sizeof(val);
+        int rc = sysctlbyname(sysctls[i], val, &len, NULL, 0);
+        xigua_probe_log("probe sysctl %s rc=%d %.80s", sysctls[i], rc, val);
+    }
+    typedef CFTypeRef (*mg_copy_fn)(CFStringRef, CFDictionaryRef);
+    mg_copy_fn mg_copy = (mg_copy_fn)dlsym(RTLD_DEFAULT, "MGCopyAnswer");
+    xigua_probe_log("probe dlsym MGCopyAnswer=%p", (void *)mg_copy);
+    if (mg_copy) {
+        CFTypeRef v = mg_copy(CFSTR("ProductType"), NULL);
+        xigua_probe_cf("MG.ProductType", v);
+        if (v) CFRelease(v);
+        v = mg_copy(CFSTR("HWModelStr"), NULL);
+        xigua_probe_cf("MG.HWModelStr", v);
+        if (v) CFRelease(v);
+        v = mg_copy(CFSTR("HWModelDescriptionForCamera"), NULL);
+        xigua_probe_cf("MG.HWModelDescriptionForCamera", v);
+        if (v) CFRelease(v);
+        v = mg_copy(CFSTR("ProductTypeDescForCamera"), NULL);
+        xigua_probe_cf("MG.ProductTypeDescForCamera", v);
+        if (v) CFRelease(v);
+        v = mg_copy(CFSTR("HWModelDescriptionForAudio"), NULL);
+        xigua_probe_cf("MG.HWModelDescriptionForAudio", v);
+        if (v) CFRelease(v);
+        v = mg_copy(CFSTR("ProductName"), NULL);
+        xigua_probe_cf("MG.ProductName", v);
+        if (v) CFRelease(v);
+    }
+    typedef CFStringRef (*get_name_fn)(void);
+    get_name_fn hw_name = (get_name_fn)dlsym(RTLD_DEFAULT, "FigCaptureGetHardwareModelSpecificName");
+    get_name_fn model_name = (get_name_fn)dlsym(RTLD_DEFAULT, "FigCaptureGetModelSpecificName");
+    xigua_probe_log("probe dlsym hwName=%p modelName=%p", (void *)hw_name, (void *)model_name);
+    char model_buf[96] = "";
+    if (hw_name) {
+        CFStringRef s = hw_name();
+        if (s) CFStringGetCString(s, model_buf, sizeof(model_buf), kCFStringEncodingUTF8);
+    }
+    xigua_probe_log("probe FigHardwareModelSpecificName=%.80s", model_buf);
+    char path[256];
+    snprintf(path, sizeof(path), "/System/Library/PrivateFrameworks/CMCapture.framework/%s/AVCaptureSession.plist",
+             model_buf[0] ? model_buf : "?");
+    xigua_probe_path("plist.hw", path);
+    char model2[96] = "";
+    CFTypeRef model_ret = NULL;
+    if (model_name) {
+        model_ret = (CFTypeRef)model_name();
+        if (model_ret && CFGetTypeID(model_ret) == CFStringGetTypeID())
+            CFStringGetCString((CFStringRef)model_ret, model2, sizeof(model2), kCFStringEncodingUTF8);
+    }
+    xigua_probe_log("probe FigModelSpecificName=%.80s ptr=%p", model2, (void *)model_ret);
+    xigua_probe_path("mgcache", "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches/com.apple.MobileGestalt.plist");
+    snprintf(path, sizeof(path), "/System/Library/PrivateFrameworks/CMCapture.framework/%s/AVCaptureSession.plist",
+             model2[0] ? model2 : "?");
+    xigua_probe_path("plist.model", path);
+    xigua_probe_path("plist.D83", "/System/Library/PrivateFrameworks/CMCapture.framework/D83/AVCaptureSession.plist");
+    xigua_probe_path("plist.iOS", "/System/Library/PrivateFrameworks/CMCapture.framework/iOS/AVCaptureSession.plist");
+}
+
+static void xigua_camera_diag_dump(void)
+{
+    static const char *const paths[] = {
+        "/private/var/tmp/marble_camera_diag.log",
+        "/private/var/mobile/tmp/marble_camera_diag.log",
+        "/private/var/mobile/Library/Caches/marble_camera_diag.log",
+    };
+    for (unsigned p = 0; p < sizeof(paths) / sizeof(paths[0]); ++p) {
+        const char *path = paths[p];
+        uint64_t value = 0;
+        IOReturn rc = xigua_camera_diag_read(path, strlen(path), "", 0, 0, 1024, &value);
+        xigua_camera_klog(204, (uint32_t)p);
+        xigua_camera_klog(205, (uint32_t)rc);
+        xigua_camera_klog(206, (uint32_t)value);
+        if (rc != kIOReturnSuccess || (value & 0x80000000ull))
+            continue;
+        for (uint64_t off = 0; off < 65536; off += 1024) {
+            if (off) {
+                value = 0;
+                rc = xigua_camera_diag_read(path, strlen(path), "", 0, off, 1024, &value);
+                if (rc != kIOReturnSuccess || (value & 0x80000000ull))
+                    break;
+            }
+            uint32_t got = (uint32_t)(value & 0xffffffffu);
+            xigua_camera_klog(207, ((uint32_t)(off / 1024) << 24) | got);
+            if (got < 1024)
+                break;
+        }
+        return;
+    }
+    xigua_camera_klog(204, 0xffffffffu);
+}
+
 static void xigua_tcc_diag(void)
 {
-    const char *path = "/private/var/mobile/Library/TCC/TCC.db";
-    const char *needle = "com.apple.camera";
-    uint64_t value = 0;
-    IOReturn rc = xigua_camera_diag_read(path, strlen(path), needle, strlen(needle), 0, 0, &value);
-    xigua_camera_klog(200, (uint32_t)rc);
-    xigua_camera_klog(201, (uint32_t)value);
-    const char *wal = "/private/var/mobile/Library/TCC/TCC.db-wal";
-    value = 0;
-    rc = xigua_camera_diag_read(wal, strlen(wal), needle, strlen(needle), 0, 0, &value);
-    xigua_camera_klog(202, (uint32_t)rc);
-    xigua_camera_klog(203, (uint32_t)value);
-
-    void *tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY | RTLD_GLOBAL);
-    xigua_camera_klog(230, tcc != NULL);
-    if (!tcc)
-        return;
-    typedef CFTypeRef (*CopyInfoFn)(CFStringRef);
-    CopyInfoFn copy_info = (CopyInfoFn)dlsym(tcc, "TCCAccessCopyInformationForBundleId");
-    int (*preflight)(CFStringRef, CFDictionaryRef) =
-        (int (*)(CFStringRef, CFDictionaryRef))dlsym(tcc, "TCCAccessPreflight");
-    xigua_camera_klog(231, copy_info != NULL);
-    xigua_camera_klog(232, preflight ? (uint32_t)preflight(CFSTR("kTCCServiceCamera"), NULL) : 0xffffffffu);
-    if (!copy_info)
-        return;
-    CFStringRef bundle = CFStringCreateWithCString(NULL, "com.apple.camera", kCFStringEncodingUTF8);
-    if (!bundle)
-        return;
-    CFTypeRef info = copy_info(bundle);
-    xigua_camera_klog(233, info != NULL);
-    if (info) {
-        if (CFGetTypeID(info) == CFArrayGetTypeID()) {
-            CFArrayRef array = (CFArrayRef)info;
-            CFIndex count = CFArrayGetCount(array);
-            xigua_camera_klog(234, (uint32_t)count);
-            bool found = false;
-            CFIndex limit = count < 64 ? count : 64;
-            for (CFIndex i = 0; i < limit; ++i) {
-                CFTypeRef item = CFArrayGetValueAtIndex(array, i);
-                if (!item || CFGetTypeID(item) != CFDictionaryGetTypeID())
-                    continue;
-                CFDictionaryRef dict = (CFDictionaryRef)item;
-                CFTypeRef svc = CFDictionaryGetValue(dict, CFSTR("service"));
-                CFTypeRef cli = CFDictionaryGetValue(dict, CFSTR("client"));
-                bool match = (svc && CFGetTypeID(svc) == CFStringGetTypeID() &&
-                              CFStringCompare((CFStringRef)svc, CFSTR("kTCCServiceCamera"), 0) == kCFCompareEqualTo) ||
-                             (cli && CFGetTypeID(cli) == CFStringGetTypeID() &&
-                              CFStringCompare((CFStringRef)cli, CFSTR("com.apple.camera"), 0) == kCFCompareEqualTo);
-                if (!match)
-                    continue;
-                found = true;
-                xigua_camera_klog(235, (uint32_t)i);
-                CFStringRef desc = CFCopyDescription(dict);
-                char text[256] = {};
-                if (desc) {
-                    CFStringGetCString(desc, text, sizeof(text), kCFStringEncodingUTF8);
-                    CFRelease(desc);
-                }
-                xigua_klog_text(240, text);
-                break;
-            }
-            if (!found) {
-                for (CFIndex i = 0; i < count && i < 4; ++i) {
-                    CFTypeRef item = CFArrayGetValueAtIndex(array, i);
-                    CFStringRef desc = CFCopyDescription(item);
-                    char text[192] = {};
-                    if (desc) {
-                        CFStringGetCString(desc, text, sizeof(text), kCFStringEncodingUTF8);
-                        CFRelease(desc);
-                    }
-                    xigua_klog_text(400 + (uint32_t)i * 60, text);
-                }
-            }
-        } else {
-            CFStringRef desc = CFCopyDescription(info);
-            char text[512] = {};
-            if (desc) {
-                CFStringGetCString(desc, text, sizeof(text), kCFStringEncodingUTF8);
-                CFRelease(desc);
-            }
-            xigua_klog_text(240, text);
-        }
-        CFRelease(info);
-    }
-    CFRelease(bundle);
+    xigua_camera_diag_dump();
 }
 
 XiguaFigStatus xigua_camera_fig_create_device(XiguaFigAllocator allocator,
@@ -5247,6 +5330,7 @@ XiguaFigStatus xigua_camera_fig_create_device(XiguaFigAllocator allocator,
 {
     (void)options;
     xigua_camera_klog(70, 2);
+    xigua_camera_runtime_probe();
     xigua_tcc_diag();
     if (!device)
         return FigInvalidParameter;

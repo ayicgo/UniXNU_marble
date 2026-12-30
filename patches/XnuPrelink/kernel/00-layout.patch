@@ -1,8 +1,7 @@
 diff --git a/fileset_layout.py b/fileset_layout.py
-index d132f272..267da692 100644
 --- a/fileset_layout.py
 +++ b/fileset_layout.py
-@@ -88,7 +88,15 @@ class Layout:
+@@ -88,10 +88,29 @@
          self.placements = {}
          self.cursor = align(max(len(cache.data), max(s['va'] + s['size'] - cache.base
                                                    for s in cache.segments)))
@@ -18,8 +17,23 @@ index d132f272..267da692 100644
 +            raise ValueError(f'No room for {used:#x} bytes in __PRELINK_TEXT: {self.mapped["__TEXT"]:#x} bytes of whole pages are free')
          const = self.roots['__DATA_CONST']
          self.reserve('__DATA_CONST', const['va'])
-         self.reserve('__LASTDATA_CONST', align(self.end('__DATA_CONST')))
-@@ -166,21 +174,41 @@ class Layout:
+-        self.reserve('__LASTDATA_CONST', align(self.end('__DATA_CONST')))
++        last = align(self.end('__DATA_CONST'))
++        self.reserve('__LASTDATA_CONST', last)
++        # Like __TEXT, the linker pads __LASTDATA_CONST to a full page, and a
++        # retained kext may begin inside that padding. Map only the whole 4 KiB
++        # pages free before the next retained segment; its sections must fit.
++        used = self.used('__LASTDATA_CONST')
++        room = self.room('__DATA_CONST', last)
++        self.mapped['__LASTDATA_CONST'] = min(self.segment('__LASTDATA_CONST')['size'],
++                                              room // 0x1000 * 0x1000)
++        if used > self.mapped['__LASTDATA_CONST']:
++            raise ValueError(f'No room for {used:#x} bytes of __LASTDATA_CONST: '
++                             f'{self.mapped["__LASTDATA_CONST"]:#x} bytes of whole pages are free')
+         code = self.roots['__TEXT_EXEC']
+         end_kept = max([code['va']] + [end for begin, end in self.occupied
+                                       if code['va'] <= begin < code['va'] + code['size']])
+@@ -166,21 +185,41 @@
      def reserve(self, name, address):
          self.placements[name] = address
  
@@ -63,7 +77,7 @@ index d132f272..267da692 100644
  
      def translate(self, address):
          matches = [s for s in self.native.segments if s['va'] <= address < s['va'] + s['size']]
-@@ -231,7 +259,7 @@ class Layout:
+@@ -231,7 +270,7 @@
  
      def describe(self):
          return {s['name']: {'old': hex(s['va']), 'new': hex(self.placements[s['name']]),
@@ -73,10 +87,9 @@ index d132f272..267da692 100644
  
  def relocate_original_stubs(data, layout):
 diff --git a/fileset_segmented.py b/fileset_segmented.py
-index 994b116b..00ae54bf 100644
 --- a/fileset_segmented.py
 +++ b/fileset_segmented.py
-@@ -40,8 +40,9 @@ class SegmentedEmit(Emit):
+@@ -40,8 +40,9 @@
              if not segment['size']:
                  continue
              at = self.layout.placements[segment['name']] - self.cache.base
@@ -88,7 +101,7 @@ index 994b116b..00ae54bf 100644
              self.data[at:at + size] = self.native.data[source:source + size]
          old_info = next(s for s in self.cache.segments if s['name'] == '__PRELINK_INFO')
          new_info = self.layout.roots['__PRELINK_INFO']
-@@ -230,6 +231,10 @@ class SegmentedEmit(Emit):
+@@ -230,6 +231,10 @@
                  address = self.layout.placements[name]
                  struct.pack_into('<Q', blob, 24, address)
                  struct.pack_into('<Q', blob, 40, address-self.cache.base if segment['filesize'] else 0)

@@ -12,6 +12,7 @@
 #include <mach-o/loader.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -500,8 +501,693 @@ static void installDisplayRadii(void)
 
 #include "MarblePosterGallery.inc"
 
+// Temporary Camera.app startup diagnostics.  MarblePhoneUI.dylib is injected
+// into /Applications/Camera.app/Camera by MarbleUiPolicy27; this records the
+// AVFoundation and CameraUI call sequence to a file the mediacapture provider
+// can read through AppleCamera's diagnostic selector.
+static int cameraDiagFd = -1;
+static bool cameraDiagInitTried;
+static bool cameraDiagHandlers;
+
+static void cameraLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void cameraLog(const char *fmt, ...)
+{
+    if (cameraDiagFd < 0) return;
+    char line[480];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    if (n <= 0) return;
+    size_t len = (size_t)n < sizeof(line) ? (size_t)n : sizeof(line) - 1;
+    ssize_t written = write(cameraDiagFd, line, len);
+    (void)written;
+}
+
+static void cameraDiagInit(void)
+{
+    if (cameraDiagInitTried) return;
+    cameraDiagInitTried = true;
+    static const char *const paths[] = {
+        "/private/var/tmp/marble_camera_diag.log",
+        "/private/var/mobile/tmp/marble_camera_diag.log",
+        "/private/var/mobile/Library/Caches/marble_camera_diag.log",
+    };
+    for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); ++i) {
+        cameraDiagFd = open(paths[i], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (cameraDiagFd >= 0) break;
+    }
+}
+
+static const char *cameraDescribe(id obj, char *buf, size_t size);
+
+@interface MarbleCameraDiagObserver : NSObject
+@end
+@implementation MarbleCameraDiagObserver
+- (void)cameraNote:(NSNotification *)note
+{
+    if (!note) return;
+    char b[160];
+    const char *name = [[note name] UTF8String];
+    const char *obj = cameraDescribe([note object], b, sizeof(b));
+    id err = [[note userInfo] objectForKey:@"AVCaptureSessionErrorKey"];
+    if (!err) err = [[note userInfo] objectForKey:@"error"];
+    char eb[192] = "nil";
+    if (err) cameraDescribe(err, eb, sizeof(eb));
+    cameraLog("[NOTE %s obj=%s err=%s]\n", name ? name : "?", obj, eb);
+    if (err) {
+        id info = [err userInfo];
+        if (info) cameraLog("  errinfo=%.300s\n", [[info description] UTF8String]);
+    }
+}
+@end
+
+static const char *cameraDescribe(id obj, char *buf, size_t size)
+{
+    if (!obj) {
+        snprintf(buf, size, "nil");
+        return buf;
+    }
+    const char *cls = object_getClassName(obj);
+    if (!cls) cls = "?";
+    if ([obj isKindOfClass:[NSString class]]) {
+        const char *text = [(NSString *)obj UTF8String];
+        snprintf(buf, size, "%s(\"%.110s\")", cls, text ? text : "");
+    } else if ([obj isKindOfClass:[NSArray class]]) {
+        snprintf(buf, size, "%s(count=%lu)", cls,
+                 (unsigned long)[(NSArray *)obj count]);
+    } else if ([obj isKindOfClass:[NSError class]]) {
+        NSError *error = (NSError *)obj;
+        const char *domain = error.domain ? [error.domain UTF8String] : NULL;
+        const char *desc = error.localizedDescription ?
+            [error.localizedDescription UTF8String] : NULL;
+        snprintf(buf, size, "%s(domain=%.40s code=%ld desc=%.80s)", cls,
+                 domain ? domain : "", (long)error.code, desc ? desc : "");
+    } else {
+        snprintf(buf, size, "%s@%p", cls, (void *)obj);
+    }
+    return buf;
+}
+
+static Method cameraOwnMethod(Class cls, SEL sel, bool classMethod)
+{
+    if (!cls) return NULL;
+    Class target = classMethod ? object_getClass((id)cls) : cls;
+    unsigned count = 0;
+    Method *methods = class_copyMethodList(target, &count);
+    Method found = NULL;
+    for (unsigned i = 0; i < count; ++i) {
+        if (method_getName(methods[i]) == sel) {
+            found = methods[i];
+            break;
+        }
+    }
+    free(methods);
+    return found;
+}
+
+static bool cameraSwizzle(const char *className, const char *selectorName,
+    bool classMethod, char resultType, unsigned argumentCount,
+    IMP replacement, IMP *original)
+{
+    if (!original || *original) return false;
+    Class cls = objc_lookUpClass(className);
+    if (!cls) return false;
+    Method method = cameraOwnMethod(cls, sel_registerName(selectorName), classMethod);
+    if (!method || method_getNumberOfArguments(method) != argumentCount + 2)
+        return false;
+    char *type = method_copyReturnType(method);
+    char actualType = type ? type[strspn(type, "rnNoORV")] : 0;
+    bool matches = actualType == resultType || (resultType == 'c' && actualType == 'B');
+    free(type);
+    if (!matches) return false;
+    *original = method_setImplementation(method, replacement);
+    return *original != NULL;
+}
+
+#define CAMERA_SWIZZLE_INSTANCE(cls, sel, ret, args, fn, orig) \
+    do { if (!(orig)) (void)cameraSwizzle((cls), (sel), false, (ret), (args), (IMP)(fn), &(orig)); } while (0)
+#define CAMERA_SWIZZLE_CLASS(cls, sel, ret, args, fn, orig) \
+    do { if (!(orig)) (void)cameraSwizzle((cls), (sel), true, (ret), (args), (IMP)(fn), &(orig)); } while (0)
+
+static IMP origDeviceDevices, origDeviceDevicesWithMediaType, origDeviceDefaultWithMediaType;
+static IMP origDeviceDefaultWithTypeMediaPosition, origDeviceAuthorizationStatus;
+static IMP origDeviceRequestAccess, origDeviceWithUniqueID;
+
+static id cameraDeviceDevices(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDeviceDevices)(self, cmd);
+    char b[192];
+    cameraLog("+[AVCaptureDevice devices] -> %s\n", cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static id cameraDeviceDevicesWithMediaType(id self, SEL cmd, id mediaType)
+{
+    id result = ((id (*)(id, SEL, id))origDeviceDevicesWithMediaType)(self, cmd, mediaType);
+    char b1[192], b2[192];
+    cameraLog("+[AVCaptureDevice devicesWithMediaType:%s] -> %s\n",
+              cameraDescribe(mediaType, b1, sizeof(b1)), cameraDescribe(result, b2, sizeof(b2)));
+    return result;
+}
+
+static id cameraDeviceDefaultWithMediaType(id self, SEL cmd, id mediaType)
+{
+    id result = ((id (*)(id, SEL, id))origDeviceDefaultWithMediaType)(self, cmd, mediaType);
+    char b1[192], b2[192];
+    cameraLog("+[AVCaptureDevice defaultDeviceWithMediaType:%s] -> %s\n",
+              cameraDescribe(mediaType, b1, sizeof(b1)), cameraDescribe(result, b2, sizeof(b2)));
+    return result;
+}
+
+static id cameraDeviceDefaultWithTypeMediaPosition(id self, SEL cmd, id deviceType, id mediaType, long position)
+{
+    id result = ((id (*)(id, SEL, id, id, long))origDeviceDefaultWithTypeMediaPosition)(
+        self, cmd, deviceType, mediaType, position);
+    char b1[192], b2[192], b3[192];
+    cameraLog("+[AVCaptureDevice defaultDeviceWithDeviceType:%s mediaType:%s position:%ld] -> %s\n",
+              cameraDescribe(deviceType, b1, sizeof(b1)), cameraDescribe(mediaType, b2, sizeof(b2)),
+              position, cameraDescribe(result, b3, sizeof(b3)));
+    return result;
+}
+
+static long cameraDeviceAuthorizationStatus(id self, SEL cmd, id mediaType)
+{
+    long result = ((long (*)(id, SEL, id))origDeviceAuthorizationStatus)(self, cmd, mediaType);
+    char b[192];
+    cameraLog("+[AVCaptureDevice authorizationStatusForMediaType:%s] -> %ld\n",
+              cameraDescribe(mediaType, b, sizeof(b)), result);
+    return result;
+}
+
+static void cameraDeviceRequestAccess(id self, SEL cmd, id mediaType, id completion)
+{
+    char b[192];
+    cameraLog("+[AVCaptureDevice requestAccessForMediaType:%s completion:%p]\n",
+              cameraDescribe(mediaType, b, sizeof(b)), (void *)completion);
+    ((void (*)(id, SEL, id, id))origDeviceRequestAccess)(self, cmd, mediaType, completion);
+}
+
+static id cameraDeviceWithUniqueID(id self, SEL cmd, id uniqueID)
+{
+    id result = ((id (*)(id, SEL, id))origDeviceWithUniqueID)(self, cmd, uniqueID);
+    char b1[192], b2[192];
+    cameraLog("+[AVCaptureDevice deviceWithUniqueID:%s] -> %s\n",
+              cameraDescribe(uniqueID, b1, sizeof(b1)), cameraDescribe(result, b2, sizeof(b2)));
+    return result;
+}
+
+static IMP origDiscoveryInit, origDiscoveryWithTypes, origDiscoveryDevices;
+
+static id cameraDiscoveryInit(id self, SEL cmd, id deviceTypes, id mediaType, long position)
+{
+    id result = ((id (*)(id, SEL, id, id, long))origDiscoveryInit)(self, cmd, deviceTypes, mediaType, position);
+    char b1[192], b2[192], b3[192];
+    cameraLog("-[AVCaptureDeviceDiscoverySession initWithDeviceTypes:%s mediaType:%s position:%ld] -> %s\n",
+              cameraDescribe(deviceTypes, b1, sizeof(b1)), cameraDescribe(mediaType, b2, sizeof(b2)),
+              position, cameraDescribe(result, b3, sizeof(b3)));
+    return result;
+}
+
+static id cameraDiscoveryWithTypes(id self, SEL cmd, id deviceTypes, id mediaType, long position)
+{
+    id result = ((id (*)(id, SEL, id, id, long))origDiscoveryWithTypes)(self, cmd, deviceTypes, mediaType, position);
+    char b1[192], b2[192], b3[192];
+    cameraLog("+[AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:%s mediaType:%s position:%ld] -> %s\n",
+              cameraDescribe(deviceTypes, b1, sizeof(b1)), cameraDescribe(mediaType, b2, sizeof(b2)),
+              position, cameraDescribe(result, b3, sizeof(b3)));
+    return result;
+}
+
+static id cameraDiscoveryDevices(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDiscoveryDevices)(self, cmd);
+    char b[192];
+    cameraLog("-[AVCaptureDeviceDiscoverySession devices] -> %s\n", cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static IMP origDeviceUniqueID, origDeviceType, origDevicePosition, origDeviceHasMediaType;
+static IMP origDeviceActiveFormat, origDeviceFormats, origDeviceConnected, origDeviceSuspended;
+static IMP origDeviceTorchAvailable, origDeviceFlashAvailable, origDeviceFocusPOI, origDeviceExposurePOI;
+
+static id cameraDeviceUniqueID(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDeviceUniqueID)(self, cmd);
+    char b1[192], b2[192];
+    cameraLog("[AVCaptureDevice %s uniqueID] -> %s\n",
+              object_getClassName(self), cameraDescribe(result, b1, sizeof(b1)));
+    (void)b2;
+    return result;
+}
+
+static id cameraDeviceType(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDeviceType)(self, cmd);
+    char b[192];
+    cameraLog("[AVCaptureDevice %s deviceType] -> %s\n",
+              object_getClassName(self), cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static long cameraDevicePosition(id self, SEL cmd)
+{
+    long result = ((long (*)(id, SEL))origDevicePosition)(self, cmd);
+    cameraLog("[AVCaptureDevice %s position] -> %ld\n", object_getClassName(self), result);
+    return result;
+}
+
+static BOOL cameraDeviceHasMediaType(id self, SEL cmd, id mediaType)
+{
+    BOOL result = ((BOOL (*)(id, SEL, id))origDeviceHasMediaType)(self, cmd, mediaType);
+    char b[192];
+    cameraLog("[AVCaptureDevice %s hasMediaType:%s] -> %d\n",
+              object_getClassName(self), cameraDescribe(mediaType, b, sizeof(b)), (int)result);
+    return result;
+}
+
+static id cameraDeviceActiveFormat(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDeviceActiveFormat)(self, cmd);
+    char b[192];
+    cameraLog("[AVCaptureDevice %s activeFormat] -> %s\n",
+              object_getClassName(self), cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static id cameraDeviceFormats(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origDeviceFormats)(self, cmd);
+    char b[192];
+    cameraLog("[AVCaptureDevice %s formats] -> %s\n",
+              object_getClassName(self), cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static BOOL cameraDeviceBoolProperty(id self, SEL cmd, const char *name, IMP original)
+{
+    BOOL result = ((BOOL (*)(id, SEL))original)(self, cmd);
+    cameraLog("[AVCaptureDevice %s %s] -> %d\n", object_getClassName(self), name, (int)result);
+    return result;
+}
+
+static BOOL cameraDeviceConnected(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isConnected", origDeviceConnected); }
+static BOOL cameraDeviceSuspended(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isSuspended", origDeviceSuspended); }
+static BOOL cameraDeviceTorchAvailable(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isTorchAvailable", origDeviceTorchAvailable); }
+static BOOL cameraDeviceFlashAvailable(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isFlashAvailable", origDeviceFlashAvailable); }
+static BOOL cameraDeviceFocusPOI(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isFocusPointOfInterestSupported", origDeviceFocusPOI); }
+static BOOL cameraDeviceExposurePOI(id self, SEL cmd) { return cameraDeviceBoolProperty(self, cmd, "isExposurePointOfInterestSupported", origDeviceExposurePOI); }
+
+static IMP origSessionInit, origSessionBegin, origSessionCommit, origSessionStart, origSessionStop;
+static IMP origSessionAddInput, origSessionAddOutput, origSessionCanAddInput, origSessionCanAddOutput;
+static IMP origSessionSetPreset, origSessionIsRunning, origSessionCanAddInputPrivate;
+
+static BOOL cameraSessionCanAddInputPrivate(id self, SEL cmd, id input, id *reason)
+{
+    BOOL result = ((BOOL (*)(id, SEL, id, id *))origSessionCanAddInputPrivate)(self, cmd, input, reason);
+    char b1[160], b2[200];
+    const char *why = "nil";
+    if (reason && *reason) {
+        why = cameraDescribe(*reason, b2, sizeof(b2));
+    }
+    id preset = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("sessionPreset"));
+    const char *ps = "nil";
+    if (preset && [preset isKindOfClass:[NSString class]]) ps = [(NSString *)preset UTF8String];
+    cameraLog("-[AVCaptureSession %p _canAddInput:%s preset=%s failureReason:%s] -> %d\n",
+              (void *)self, cameraDescribe(input, b1, sizeof(b1)), ps ? ps : "?",
+              why, (int)result);
+    return result;
+}
+
+static id cameraSessionInit(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origSessionInit)(self, cmd);
+    char b[192];
+    cameraLog("-[AVCaptureSession init] -> %s\n", cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static void cameraSessionBegin(id self, SEL cmd)
+{
+    cameraLog("-[AVCaptureSession %p beginConfiguration]\n", (void *)self);
+    ((void (*)(id, SEL))origSessionBegin)(self, cmd);
+    cameraLog("-[AVCaptureSession %p beginConfiguration] returned\n", (void *)self);
+}
+
+static void cameraSessionCommit(id self, SEL cmd)
+{
+    cameraLog("-[AVCaptureSession %p commitConfiguration]\n", (void *)self);
+    ((void (*)(id, SEL))origSessionCommit)(self, cmd);
+    cameraLog("-[AVCaptureSession %p commitConfiguration] returned\n", (void *)self);
+}
+
+static void cameraSessionStart(id self, SEL cmd)
+{
+    cameraLog("-[AVCaptureSession %p startRunning]\n", (void *)self);
+    ((void (*)(id, SEL))origSessionStart)(self, cmd);
+    cameraLog("-[AVCaptureSession %p startRunning] returned\n", (void *)self);
+}
+
+static void cameraSessionStop(id self, SEL cmd)
+{
+    cameraLog("-[AVCaptureSession %p stopRunning]\n", (void *)self);
+    ((void (*)(id, SEL))origSessionStop)(self, cmd);
+}
+
+static void cameraSessionAddInput(id self, SEL cmd, id input)
+{
+    char b[192];
+    cameraLog("-[AVCaptureSession %p addInput:%s]\n",
+              (void *)self, cameraDescribe(input, b, sizeof(b)));
+    ((void (*)(id, SEL, id))origSessionAddInput)(self, cmd, input);
+}
+
+static void cameraSessionAddOutput(id self, SEL cmd, id output)
+{
+    char b[192];
+    cameraLog("-[AVCaptureSession %p addOutput:%s]\n",
+              (void *)self, cameraDescribe(output, b, sizeof(b)));
+    ((void (*)(id, SEL, id))origSessionAddOutput)(self, cmd, output);
+}
+
+static BOOL cameraSessionCanAddInput(id self, SEL cmd, id input)
+{
+    BOOL result = ((BOOL (*)(id, SEL, id))origSessionCanAddInput)(self, cmd, input);
+    char b[192];
+    cameraLog("-[AVCaptureSession %p canAddInput:%s] -> %d\n",
+              (void *)self, cameraDescribe(input, b, sizeof(b)), (int)result);
+    return result;
+}
+
+static BOOL cameraSessionCanAddOutput(id self, SEL cmd, id output)
+{
+    BOOL result = ((BOOL (*)(id, SEL, id))origSessionCanAddOutput)(self, cmd, output);
+    char b[192];
+    cameraLog("-[AVCaptureSession %p canAddOutput:%s] -> %d\n",
+              (void *)self, cameraDescribe(output, b, sizeof(b)), (int)result);
+    return result;
+}
+
+static void cameraSessionSetPreset(id self, SEL cmd, id preset)
+{
+    char b[192];
+    cameraLog("-[AVCaptureSession %p setSessionPreset:%s]\n",
+              (void *)self, cameraDescribe(preset, b, sizeof(b)));
+    ((void (*)(id, SEL, id))origSessionSetPreset)(self, cmd, preset);
+}
+
+static BOOL cameraSessionIsRunning(id self, SEL cmd)
+{
+    BOOL result = ((BOOL (*)(id, SEL))origSessionIsRunning)(self, cmd);
+    static int budget = 40;
+    if (budget > 0) {
+        --budget;
+        cameraLog("-[AVCaptureSession %p isRunning] -> %d\n", (void *)self, (int)result);
+    }
+    return result;
+}
+
+static IMP origDeviceInputWithDevice, origDeviceInputInitWithDevice;
+static IMP origPreviewInitWithSession, origPreviewLayerWithSession;
+static IMP origXpcInitWithServiceName;
+static IMP origVcViewDidLoad, origVcViewWillAppear, origVcViewDidAppear, origVcViewWillDisappear, origVcViewDidDisappear;
+static IMP origWindowMakeKey;
+
+static id cameraDeviceInputWithDevice(id self, SEL cmd, id device, void *error)
+{
+    id result = ((id (*)(id, SEL, id, void *))origDeviceInputWithDevice)(self, cmd, device, error);
+    char b1[192], b2[192];
+    cameraLog("+[AVCaptureDeviceInput deviceInputWithDevice:%s error:...] -> %s\n",
+              cameraDescribe(device, b1, sizeof(b1)), cameraDescribe(result, b2, sizeof(b2)));
+    return result;
+}
+
+static id cameraDeviceInputInitWithDevice(id self, SEL cmd, id device, void *error)
+{
+    id result = ((id (*)(id, SEL, id, void *))origDeviceInputInitWithDevice)(self, cmd, device, error);
+    char b1[192], b2[192];
+    cameraLog("-[AVCaptureDeviceInput initWithDevice:%s error:...] -> %s\n",
+              cameraDescribe(device, b1, sizeof(b1)), cameraDescribe(result, b2, sizeof(b2)));
+    return result;
+}
+
+static id cameraPreviewInitWithSession(id self, SEL cmd, id session)
+{
+    id result = ((id (*)(id, SEL, id))origPreviewInitWithSession)(self, cmd, session);
+    char b[192];
+    cameraLog("-[AVCaptureVideoPreviewLayer initWithSession:%p] -> %s\n",
+              (void *)session, cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static id cameraPreviewLayerWithSession(id self, SEL cmd, id session)
+{
+    id result = ((id (*)(id, SEL, id))origPreviewLayerWithSession)(self, cmd, session);
+    char b[192];
+    cameraLog("+[AVCaptureVideoPreviewLayer layerWithSession:%p] -> %s\n",
+              (void *)session, cameraDescribe(result, b, sizeof(b)));
+    return result;
+}
+
+static id cameraXpcInitWithServiceName(id self, SEL cmd, id name)
+{
+    id result = ((id (*)(id, SEL, id))origXpcInitWithServiceName)(self, cmd, name);
+    char b[192];
+    cameraLog("-[NSXPCConnection initWithServiceName:%s] -> %s\n",
+              cameraDescribe(name, b, sizeof(b)), result ? "ok" : "nil");
+    return result;
+}
+
+static void cameraVcViewDidLoad(id self, SEL cmd)
+{
+    cameraLog("-[%s viewDidLoad]\n", object_getClassName(self));
+    ((void (*)(id, SEL))origVcViewDidLoad)(self, cmd);
+}
+
+static void cameraVcViewWillAppear(id self, SEL cmd, BOOL animated)
+{
+    cameraLog("-[%s viewWillAppear:%d]\n", object_getClassName(self), (int)animated);
+    ((void (*)(id, SEL, BOOL))origVcViewWillAppear)(self, cmd, animated);
+}
+
+static void cameraVcViewDidAppear(id self, SEL cmd, BOOL animated)
+{
+    cameraLog("-[%s viewDidAppear:%d]\n", object_getClassName(self), (int)animated);
+    ((void (*)(id, SEL, BOOL))origVcViewDidAppear)(self, cmd, animated);
+}
+
+static void cameraVcViewWillDisappear(id self, SEL cmd, BOOL animated)
+{
+    cameraLog("-[%s viewWillDisappear:%d]\n", object_getClassName(self), (int)animated);
+    ((void (*)(id, SEL, BOOL))origVcViewWillDisappear)(self, cmd, animated);
+}
+
+static void cameraVcViewDidDisappear(id self, SEL cmd, BOOL animated)
+{
+    cameraLog("-[%s viewDidDisappear:%d]\n", object_getClassName(self), (int)animated);
+    ((void (*)(id, SEL, BOOL))origVcViewDidDisappear)(self, cmd, animated);
+}
+
+static void cameraWindowMakeKeyAndVisible(id self, SEL cmd)
+{
+    cameraLog("-[%s makeKeyAndVisible]\n", object_getClassName(self));
+    ((void (*)(id, SEL))origWindowMakeKey)(self, cmd);
+}
+
+static void cameraUncaughtException(NSException *exception)
+{
+    const char *name = exception.name ? [exception.name UTF8String] : NULL;
+    const char *reason = exception.reason ? [exception.reason UTF8String] : NULL;
+    cameraLog("!! uncaught exception %s: %.300s\n", name ? name : "?", reason ? reason : "");
+}
+
+static IMP origFigCopySourceProp;
+
+static id cameraFigCopySourceProp(id self, SEL cmd, id key)
+{
+    id result = ((id (*)(id, SEL, id))origFigCopySourceProp)(self, cmd, key);
+    char kb[96], rb[200];
+    const char *ks = "?";
+    if (key && [key isKindOfClass:[NSString class]]) ks = [(NSString *)key UTF8String];
+    else ks = cameraDescribe(key, kb, sizeof(kb));
+    cameraLog("[AVCaptureFigVideoDevice %p %s _copyFigCaptureSourceProperty:%s] -> %s\n",
+              (void *)self, object_getClassName(self), ks ? ks : "?", cameraDescribe(result, rb, sizeof(rb)));
+    return result;
+}
+
+static IMP origFigSupportsPreset, origFormatSessionPresets, origFigFormats;
+
+static BOOL cameraFigSupportsPreset(id self, SEL cmd, id preset)
+{
+    BOOL result = ((BOOL (*)(id, SEL, id))origFigSupportsPreset)(self, cmd, preset);
+    char b1[160];
+    const char *p = "nil";
+    if (preset && [preset isKindOfClass:[NSString class]])
+        p = [(NSString *)preset UTF8String];
+    else p = cameraDescribe(preset, b1, sizeof(b1));
+    static int budget = 40;
+    if (budget > 0) {
+        --budget;
+        cameraLog("[AVCaptureFigVideoDevice %p %s supportsAVCaptureSessionPreset:%s] -> %d\n",
+                  (void *)self, object_getClassName(self), p ? p : "?", (int)result);
+    }
+    return result;
+}
+
+static id cameraFormatSessionPresets(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origFormatSessionPresets)(self, cmd);
+    char b[200];
+    static int budget = 30;
+    if (budget > 0) {
+        --budget;
+        cameraLog("[AVCaptureDeviceFormat %s AVCaptureSessionPresets] -> %s desc=%s\n",
+                  object_getClassName(self), cameraDescribe(result, b, sizeof(b)),
+                  result ? [[result description] UTF8String] : "nil");
+    }
+    return result;
+}
+
+static id cameraFigFormats(id self, SEL cmd)
+{
+    id result = ((id (*)(id, SEL))origFigFormats)(self, cmd);
+    char b[200];
+    static int log_budget = 24;
+    static int detail_budget = 4;
+    static int uid_budget = 8;
+    if (log_budget > 0) {
+        --log_budget;
+        if (uid_budget > 0) {
+            --uid_budget;
+            id uid = ((id (*)(id, SEL))origDeviceUniqueID)((id)self, sel_registerName("uniqueID"));
+            char ub[96];
+            cameraLog("[AVCaptureFigVideoDevice %p uid=%s formats] -> %s\n", (void *)self,
+                      cameraDescribe(uid, ub, sizeof(ub)),
+                      cameraDescribe(result, b, sizeof(b)));
+        } else {
+            cameraLog("[AVCaptureFigVideoDevice %p %s formats] -> %s\n", (void *)self,
+                      object_getClassName(self), cameraDescribe(result, b, sizeof(b)));
+        }
+    }
+    if (detail_budget > 0 && [result isKindOfClass:[NSArray class]]) {
+        --detail_budget;
+        NSArray *arr = (NSArray *)result;
+        for (NSUInteger i = 0; i < [arr count] && i < 6; ++i) {
+            id f = [arr objectAtIndex:i];
+            cameraLog("  format[%lu] class=%s desc=%.250s\n", (unsigned long)i,
+                      object_getClassName(f), f ? [[f description] UTF8String] : "nil");
+        }
+    }
+    return result;
+}
+
+static void installCameraDiagnostics(void)
+{
+    if (strcmp(getprogname(), "Camera") != 0) return;
+    cameraDiagInit();
+    if (cameraDiagFd < 0) return;
+    if (!cameraDiagHandlers) {
+        cameraDiagHandlers = true;
+        NSSetUncaughtExceptionHandler(cameraUncaughtException);
+        cameraLog("--- Camera diag start pid=%d ---\n", getpid());
+        static MarbleCameraDiagObserver *noteObserver;
+        if (!noteObserver) {
+            noteObserver = [[MarbleCameraDiagObserver alloc] init];
+            NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+            [nc addObserver:noteObserver selector:@selector(cameraNote:)
+                       name:@"AVCaptureSessionRuntimeErrorNotification" object:nil];
+            [nc addObserver:noteObserver selector:@selector(cameraNote:)
+                       name:@"AVCaptureSessionWasInterruptedNotification" object:nil];
+            [nc addObserver:noteObserver selector:@selector(cameraNote:)
+                       name:@"AVCaptureSessionInterruptionEndedNotification" object:nil];
+            [nc addObserver:noteObserver selector:@selector(cameraNote:)
+                       name:@"AVCaptureSessionDidStartRunningNotification" object:nil];
+            [nc addObserver:noteObserver selector:@selector(cameraNote:)
+                       name:@"AVCaptureSessionDidStopRunningNotification" object:nil];
+        }
+    }
+
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "devices", '@', 0, cameraDeviceDevices, origDeviceDevices);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "devicesWithMediaType:", '@', 1, cameraDeviceDevicesWithMediaType, origDeviceDevicesWithMediaType);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "defaultDeviceWithMediaType:", '@', 1, cameraDeviceDefaultWithMediaType, origDeviceDefaultWithMediaType);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "defaultDeviceWithDeviceType:mediaType:position:", '@', 3, cameraDeviceDefaultWithTypeMediaPosition, origDeviceDefaultWithTypeMediaPosition);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "authorizationStatusForMediaType:", 'q', 1, cameraDeviceAuthorizationStatus, origDeviceAuthorizationStatus);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "requestAccessForMediaType:completionHandler:", 'v', 2, cameraDeviceRequestAccess, origDeviceRequestAccess);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDevice", "deviceWithUniqueID:", '@', 1, cameraDeviceWithUniqueID, origDeviceWithUniqueID);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDeviceDiscoverySession", "initWithDeviceTypes:mediaType:position:", '@', 3, cameraDiscoveryInit, origDiscoveryInit);
+    CAMERA_SWIZZLE_CLASS("AVCaptureDeviceDiscoverySession", "discoverySessionWithDeviceTypes:mediaType:position:", '@', 3, cameraDiscoveryWithTypes, origDiscoveryWithTypes);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDeviceDiscoverySession", "devices", '@', 0, cameraDiscoveryDevices, origDiscoveryDevices);
+
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "uniqueID", '@', 0, cameraDeviceUniqueID, origDeviceUniqueID);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "deviceType", '@', 0, cameraDeviceType, origDeviceType);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "position", 'q', 0, cameraDevicePosition, origDevicePosition);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "hasMediaType:", 'c', 1, cameraDeviceHasMediaType, origDeviceHasMediaType);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "activeFormat", '@', 0, cameraDeviceActiveFormat, origDeviceActiveFormat);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "formats", '@', 0, cameraDeviceFormats, origDeviceFormats);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isConnected", 'c', 0, cameraDeviceConnected, origDeviceConnected);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isSuspended", 'c', 0, cameraDeviceSuspended, origDeviceSuspended);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isTorchAvailable", 'c', 0, cameraDeviceTorchAvailable, origDeviceTorchAvailable);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isFlashAvailable", 'c', 0, cameraDeviceFlashAvailable, origDeviceFlashAvailable);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isFocusPointOfInterestSupported", 'c', 0, cameraDeviceFocusPOI, origDeviceFocusPOI);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDevice", "isExposurePointOfInterestSupported", 'c', 0, cameraDeviceExposurePOI, origDeviceExposurePOI);
+
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "init", '@', 0, cameraSessionInit, origSessionInit);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "beginConfiguration", 'v', 0, cameraSessionBegin, origSessionBegin);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "commitConfiguration", 'v', 0, cameraSessionCommit, origSessionCommit);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "startRunning", 'v', 0, cameraSessionStart, origSessionStart);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "stopRunning", 'v', 0, cameraSessionStop, origSessionStop);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "addInput:", 'v', 1, cameraSessionAddInput, origSessionAddInput);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "addOutput:", 'v', 1, cameraSessionAddOutput, origSessionAddOutput);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "canAddInput:", 'c', 1, cameraSessionCanAddInput, origSessionCanAddInput);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "_canAddInput:failureReason:", 'c', 2, cameraSessionCanAddInputPrivate, origSessionCanAddInputPrivate);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureFigVideoDevice", "supportsAVCaptureSessionPreset:", 'c', 1, cameraFigSupportsPreset, origFigSupportsPreset);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDeviceFormat", "AVCaptureSessionPresets", '@', 0, cameraFormatSessionPresets, origFormatSessionPresets);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureFigVideoDevice", "formats", '@', 0, cameraFigFormats, origFigFormats);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureFigVideoDevice", "_copyFigCaptureSourceProperty:", '@', 1, cameraFigCopySourceProp, origFigCopySourceProp);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "canAddOutput:", 'c', 1, cameraSessionCanAddOutput, origSessionCanAddOutput);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "setSessionPreset:", 'v', 1, cameraSessionSetPreset, origSessionSetPreset);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureSession", "isRunning", 'c', 0, cameraSessionIsRunning, origSessionIsRunning);
+
+    CAMERA_SWIZZLE_CLASS("AVCaptureDeviceInput", "deviceInputWithDevice:error:", '@', 2, cameraDeviceInputWithDevice, origDeviceInputWithDevice);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureDeviceInput", "initWithDevice:error:", '@', 2, cameraDeviceInputInitWithDevice, origDeviceInputInitWithDevice);
+    CAMERA_SWIZZLE_INSTANCE("AVCaptureVideoPreviewLayer", "initWithSession:", '@', 1, cameraPreviewInitWithSession, origPreviewInitWithSession);
+    CAMERA_SWIZZLE_CLASS("AVCaptureVideoPreviewLayer", "layerWithSession:", '@', 1, cameraPreviewLayerWithSession, origPreviewLayerWithSession);
+    CAMERA_SWIZZLE_INSTANCE("NSXPCConnection", "initWithServiceName:", '@', 1, cameraXpcInitWithServiceName, origXpcInitWithServiceName);
+
+    CAMERA_SWIZZLE_INSTANCE("UIViewController", "viewDidLoad", 'v', 0, cameraVcViewDidLoad, origVcViewDidLoad);
+    CAMERA_SWIZZLE_INSTANCE("UIViewController", "viewWillAppear:", 'v', 1, cameraVcViewWillAppear, origVcViewWillAppear);
+    CAMERA_SWIZZLE_INSTANCE("UIViewController", "viewDidAppear:", 'v', 1, cameraVcViewDidAppear, origVcViewDidAppear);
+    CAMERA_SWIZZLE_INSTANCE("UIViewController", "viewWillDisappear:", 'v', 1, cameraVcViewWillDisappear, origVcViewWillDisappear);
+    CAMERA_SWIZZLE_INSTANCE("UIViewController", "viewDidDisappear:", 'v', 1, cameraVcViewDidDisappear, origVcViewDidDisappear);
+    CAMERA_SWIZZLE_INSTANCE("UIWindow", "makeKeyAndVisible", 'v', 0, cameraWindowMakeKeyAndVisible, origWindowMakeKey);
+    static bool reported;
+    if (!reported) {
+        reported = true;
+        cameraLog("swizzle dev=%d/%d session=%d/%d input=%d/%d preview=%d/%d xpc=%d/%d vc=%d/%d window=%d/%d\n",
+            (origDeviceDevices != NULL) + (origDeviceDevicesWithMediaType != NULL) +
+            (origDeviceDefaultWithMediaType != NULL) + (origDeviceDefaultWithTypeMediaPosition != NULL) +
+            (origDeviceAuthorizationStatus != NULL) + (origDeviceRequestAccess != NULL) +
+            (origDeviceWithUniqueID != NULL) + (origDeviceUniqueID != NULL) +
+            (origDeviceType != NULL) + (origDevicePosition != NULL) + (origDeviceHasMediaType != NULL) +
+            (origDeviceActiveFormat != NULL) + (origDeviceFormats != NULL) + (origDeviceConnected != NULL) +
+            (origDeviceSuspended != NULL) + (origDeviceTorchAvailable != NULL) + (origDeviceFlashAvailable != NULL) +
+            (origDeviceFocusPOI != NULL) + (origDeviceExposurePOI != NULL), 19,
+            (origSessionInit != NULL) + (origSessionBegin != NULL) + (origSessionCommit != NULL) +
+            (origSessionStart != NULL) + (origSessionStop != NULL) + (origSessionAddInput != NULL) +
+            (origSessionAddOutput != NULL) + (origSessionCanAddInput != NULL) + (origSessionCanAddOutput != NULL) +
+            (origSessionSetPreset != NULL) + (origSessionIsRunning != NULL), 11,
+            (origDeviceInputWithDevice != NULL) + (origDeviceInputInitWithDevice != NULL), 2,
+            (origPreviewInitWithSession != NULL) + (origPreviewLayerWithSession != NULL), 2,
+            (origXpcInitWithServiceName != NULL), 1,
+            (origVcViewDidLoad != NULL) + (origVcViewWillAppear != NULL) + (origVcViewDidAppear != NULL) +
+            (origVcViewWillDisappear != NULL) + (origVcViewDidDisappear != NULL), 5,
+            (origWindowMakeKey != NULL), 1);
+    }
+}
+
 static void imageAdded(const struct mach_header *header, intptr_t slide)
 {
+    installCameraDiagnostics();
     installPosterSectionTitles();
 #ifdef MARBLE_DISPLAY_RADIUS
     installDisplayRadii();
@@ -633,6 +1319,7 @@ MARBLE_DYLD_INTERPOSE(marbleMGCopyMultipleAnswers, MGCopyMultipleAnswers)
 __attribute__((constructor)) static void initialize(void)
 {
     installMotionUI();
+    installCameraDiagnostics();
 #ifdef MARBLE_DISPLAY_RADIUS
 #if TARGET_OS_IPHONE
     installIdleAperture();

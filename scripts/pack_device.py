@@ -233,7 +233,7 @@ def pack(kernel, runtime_dir, destination):
         raise ValueError('UI identity must match the system device tree')
     product['jetsam-properties-product-type'] = apple_product.get(
         'jetsam-properties-product-type', apple[0]['target-type'])
-    identity_keys = ('product-name', 'product-description', 'artwork-device-idiom',
+    identity_keys = ('product-name', 'product-description', 'unique-model', 'artwork-device-idiom',
                      'artwork-device-subtype', 'artwork-scale-factor', 'artwork-display-gamut',
                      'compatible-device-fallback', 'thin-bezel', 'large-format-phone',
                      'island-notch-location', 'chrome-identifier',
@@ -247,6 +247,8 @@ def pack(kernel, runtime_dir, destination):
     tree[0]['model'] = identity_profile['product'].encode() + b'\0'
     tree[0]['target-type'] = identity_profile['target_type'].encode() + b'\0'
     tree[0]['ui-hardware-model'] = identity_profile['hardware_model'].encode() + b'\0'
+    if 'target-sub-type' in apple[0]:
+        tree[0]['target-sub-type'] = apple[0]['target-sub-type']
     product['model'] = identity_profile['product'].encode() + b'\0'
     chosen = next(node for node in tree[1] if node[0]['name'] == b'chosen\0')
     from cellular import add_baseband
