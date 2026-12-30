@@ -24,6 +24,7 @@
 extern "C" {
 extern kmod_info_t g_kernel_kmod_info;
 volatile uint32_t native_xigua_ioa2[20];
+bool marble_publish_haptic_ready(IOService *);
 void marble_ioa2_init(void) __asm__("__GLOBAL__sub_I_MarbleCodecDevice.cpp");
 bool marble_input_publish(void);
 void marble_input_close(void *);
@@ -253,6 +254,7 @@ extern "C" bool marble_input_publish() {
     if (OSMetaClass::postModLoad(load)!=kOSReturnSuccess) return false;
     diag[0]=4;
     auto *provider=IOService::getPlatform();
+    marble_publish_haptic_ready(provider);
     auto *device=OSTypeAlloc(MarbleCodecDevice);
     if (!provider || !device || !device->init() || !device->attach(provider)) {
         OSSafeReleaseNULL(device);return false;
